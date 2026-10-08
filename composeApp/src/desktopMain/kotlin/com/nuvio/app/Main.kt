@@ -40,7 +40,7 @@ import com.nuvio.app.features.player.desktop.trackMaximizedBoundsForCurrentScree
 import com.nuvio.app.features.profiles.ProfileRepository
 import com.nuvio.app.features.settings.AppIconRepository
 import com.nuvio.app.features.settings.applyDesktopRendererPreference
-import com.nuvio.app.features.settings.transparentPreviewResource
+import com.nuvio.app.features.settings.previewResource
 import java.awt.Desktop
 import javax.imageio.ImageIO
 import java.awt.Color as AwtColor
@@ -130,7 +130,7 @@ fun main(args: Array<String>) {
             },
             title = if (smokePlayerUrl == null) "Flixio" else "Flixio Player Smoke",
             state = windowState,
-            icon = painterResource(appIconState.selected.transparentPreviewResource),
+            icon = painterResource(appIconState.selected.previewResource),
             init = ::configureMacosWindowBeforePeer,
         ) {
             SideEffect {

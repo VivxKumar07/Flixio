@@ -7,6 +7,7 @@ import org.gradle.api.tasks.InputFile
 import org.gradle.api.tasks.Optional
 import org.gradle.api.tasks.OutputDirectory
 import org.gradle.api.tasks.TaskAction
+import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.tasks.KotlinCompilationTask
 import java.util.Properties
@@ -26,6 +27,12 @@ abstract class GenerateRuntimeConfigsTask : DefaultTask() {
     abstract val appVersionCode: Property<Int>
 
     @get:Input
+    abstract val desktopAppVersionName: Property<String>
+
+    @get:Input
+    abstract val desktopAppVersionCode: Property<Int>
+
+    @get:Input
     abstract val supabaseUrl: Property<String>
 
     @get:Input
@@ -36,6 +43,9 @@ abstract class GenerateRuntimeConfigsTask : DefaultTask() {
 
     @get:Input
     abstract val sentryDsn: Property<String>
+
+    @get:Input
+    abstract val sentryDesktopDsn: Property<String>
 
     @get:Input
     abstract val sentryEnvironment: Property<String>
@@ -85,6 +95,7 @@ abstract class GenerateRuntimeConfigsTask : DefaultTask() {
                 |
                 |object SentryConfig {
                 |    const val DSN = "${sentryDsn.get()}"
+                |    const val DESKTOP_DSN = "${sentryDesktopDsn.get()}"
                 |    const val ENVIRONMENT = "${sentryEnvironment.get()}"
                 |}
                 """.trimMargin()
@@ -207,6 +218,19 @@ abstract class GenerateRuntimeConfigsTask : DefaultTask() {
             )
         }
 
+        outDir.resolve("com/nuvio/app/features/discordrpc").apply {
+            mkdirs()
+            resolve("DiscordConfig.kt").writeText(
+                """
+                |package com.nuvio.app.features.discordrpc
+                |
+                |object DiscordConfig {
+                |    const val CLIENT_ID = "${props.getProperty("FLIXIO_DISCORD_CLIENT_ID", props.getProperty("NUVIO_DISCORD_CLIENT_ID", "1538974392376369212"))}" 
+                |}
+                """.trimMargin()
+            )
+        }
+
         outDir.resolve("com/nuvio/app/core/build").apply {
             mkdirs()
             resolve("AppVersionConfig.kt").writeText(
@@ -216,6 +240,8 @@ abstract class GenerateRuntimeConfigsTask : DefaultTask() {
                 |object AppVersionConfig {
                 |    const val VERSION_NAME = "${appVersionName.get()}"
                 |    const val VERSION_CODE = ${appVersionCode.get()}
+                |    const val DESKTOP_VERSION_NAME = "${desktopAppVersionName.get()}"
+                |    const val DESKTOP_VERSION_CODE = ${desktopAppVersionCode.get()}
                 |}
                 """.trimMargin()
             )
@@ -272,6 +298,56 @@ val releaseAppVersionName = providers.gradleProperty("nuvio.app.versionName").or
 val releaseAppVersionCode = readXcconfigValue(appVersionConfigFile, "CURRENT_PROJECT_VERSION")
     ?.toIntOrNull()
     ?: error("CURRENT_PROJECT_VERSION is missing or invalid in ${appVersionConfigFile.path}")
+
+fun jpackageCompatibleVersion(version: String): String {
+    val versionCore = version.substringBefore('-').substringBefore('+').trim()
+    val parts = versionCore.split('.').filter { it.isNotBlank() }
+    require(parts.isNotEmpty() && parts.size <= 3) {
+        "Desktop package version must use one to three numeric components: $version"
+    }
+    val numbers = parts.map { part ->
+        part.toIntOrNull() ?: error("Desktop package version component is not numeric: $version")
+    }.toMutableList()
+    require(numbers.all { it >= 0 }) {
+        "Desktop package version components must not be negative: $version"
+    }
+    while (numbers.size < 3) {
+        numbers += 0
+    }
+    numbers[0] = numbers[0].coerceAtLeast(1)
+    return numbers.joinToString(".")
+}
+
+val isMacHost = System.getProperty("os.name").contains("mac", ignoreCase = true)
+val isWindowsHost = System.getProperty("os.name").contains("win", ignoreCase = true)
+
+val desktopVersionConfigFile = rootProject.file("composeApp/Configuration/DesktopVersion.properties")
+val desktopVersionProps = Properties().apply {
+    if (desktopVersionConfigFile.exists()) {
+        desktopVersionConfigFile.inputStream().use { load(it) }
+    }
+}
+val desktopReleaseVersionName = (
+    providers.gradleProperty("flixio.desktop.versionName").orNull
+        ?: providers.gradleProperty("nuvio.desktop.versionName").orNull
+        ?: System.getenv("FLIXIO_DESKTOP_VERSION_NAME")
+        ?: System.getenv("NUVIO_DESKTOP_VERSION_NAME")
+        ?: supabaseProps.getProperty("FLIXIO_DESKTOP_VERSION_NAME")
+        ?: desktopVersionProps.getProperty("VERSION_NAME")
+        ?: "1.0.0"
+    ).trim()
+val desktopReleaseVersionCode = (
+    providers.gradleProperty("flixio.desktop.versionCode").orNull
+        ?: providers.gradleProperty("nuvio.desktop.versionCode").orNull
+        ?: System.getenv("FLIXIO_DESKTOP_VERSION_CODE")
+        ?: System.getenv("NUVIO_DESKTOP_VERSION_CODE")
+        ?: supabaseProps.getProperty("FLIXIO_DESKTOP_VERSION_CODE")
+        ?: desktopVersionProps.getProperty("VERSION_CODE")
+    )?.trim()
+    ?.takeIf { it.isNotBlank() }
+    ?.toIntOrNull()
+    ?: 1
+val desktopReleasePackageVersion = jpackageCompatibleVersion(desktopReleaseVersionName)
 val nuvioEngineAppleFramework = rootProject.file("../nuvio-engine/platform/apple/NuvioEngine.xcframework")
 val iosDistribution = (
     providers.gradleProperty("flixio.ios.distribution").orNull
@@ -359,6 +435,8 @@ val generateRuntimeConfigs = tasks.register<GenerateRuntimeConfigsTask>("generat
     }
     appVersionName.set(releaseAppVersionName)
     appVersionCode.set(releaseAppVersionCode)
+    desktopAppVersionName.set(desktopReleaseVersionName)
+    desktopAppVersionCode.set(desktopReleaseVersionCode)
     supabaseUrl.set(
         runtimeConfigValue("FLIXIO_SUPABASE_URL")
             .ifBlank { runtimeConfigValue("NUVIO_SUPABASE_URL") }
@@ -372,6 +450,7 @@ val generateRuntimeConfigs = tasks.register<GenerateRuntimeConfigsTask>("generat
             .ifBlank { runtimeConfigValue("NUVIO_SUPABASE_FALLBACK_URL") }
     )
     sentryDsn.set(runtimeConfigValue("SENTRY_DSN"))
+    sentryDesktopDsn.set(runtimeConfigValue("SENTRY_DESKTOP_DSN"))
     tmdbApiKey.set(runtimeConfigValue("TMDB_API_KEY"))
     sentryEnvironment.set(
         when {
@@ -396,6 +475,12 @@ kotlin {
         androidResources.enable = true
         withHostTest { isIncludeAndroidResources = true }
 
+        compilerOptions {
+            jvmTarget.set(JvmTarget.JVM_11)
+        }
+    }
+    
+    jvm("desktop") {
         compilerOptions {
             jvmTarget.set(JvmTarget.JVM_11)
         }
@@ -474,6 +559,25 @@ kotlin {
     sourceSets {
         val commonMain by getting {
             kotlin.srcDir(generateRuntimeConfigs.map { it.outputDir })
+        }
+        val desktopMain by getting {
+            kotlin.srcDir(fullCommonSourceDir)
+            if (isWindowsHost) {
+                kotlin.srcDir("src/windowsDesktopMain/kotlin")
+            } else {
+                kotlin.srcDir("src/nonWindowsDesktopMain/kotlin")
+            }
+            dependencies {
+                implementation(compose.desktop.currentOs)
+                implementation(libs.kotlinx.coroutines.swing)
+                implementation(libs.ktor.client.cio)
+                implementation("com.squareup.okhttp3:okhttp:4.12.0")
+                implementation(libs.quickjs.kt)
+                implementation(libs.ksoup)
+                implementation(libs.sentry.jvm)
+                implementation(libs.jna)
+                implementation(files("libs/nuvio-engine-jvm-0.1.4.jar"))
+            }
         }
         androidMain {
             kotlin.srcDir(project.file(androidDistributionSourceDir))
@@ -581,6 +685,50 @@ kotlin {
         }
         commonTest.dependencies {
             implementation(libs.kotlin.test)
+        }
+    }
+}
+
+compose.desktop {
+    application {
+        mainClass = "com.nuvio.app.MainKt"
+        jvmArgs += listOfNotNull(
+            "-Dapple.awt.application.appearance=NSAppearanceNameDarkAqua",
+            "-Djdk.gtk.version=0",
+            "--add-opens=java.desktop/java.awt=ALL-UNNAMED",
+            "--add-opens=java.desktop/sun.lwawt=ALL-UNNAMED",
+            "--add-opens=java.desktop/sun.lwawt.macosx=ALL-UNNAMED",
+            "--add-opens=java.desktop/sun.awt.windows=ALL-UNNAMED",
+            "--add-opens=java.desktop/sun.awt.X11=ALL-UNNAMED",
+        )
+
+        nativeDistributions {
+            targetFormats(
+                TargetFormat.Msi,
+                TargetFormat.Exe,
+            )
+            packageName = "Flixio"
+            packageVersion = desktopReleasePackageVersion
+            vendor = "Flixio"
+            modules(
+                "java.instrument",
+                "java.management",
+                "java.net.http",
+                "jdk.accessibility",
+                "jdk.httpserver",
+                "jdk.unsupported",
+            )
+            windows {
+                iconFile.set(project.file("src/desktopMain/resources/icons/nuvio-app-icon-transparent.ico"))
+                upgradeUuid = "395990ee-9b8a-3548-922c-e7a23a495b8d"
+                shortcut = true
+                menu = true
+                menuGroup = "Flixio"
+            }
+        }
+
+        buildTypes.release.proguard {
+            isEnabled.set(false)
         }
     }
 }

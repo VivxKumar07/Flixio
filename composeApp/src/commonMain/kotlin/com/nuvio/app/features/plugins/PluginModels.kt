@@ -258,4 +258,3 @@ fun PluginRuntimeResult.isExcludedByPluginQualityFilter(excludedQualities: Set<S
             }
         }
 }
-

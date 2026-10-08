@@ -31,6 +31,10 @@ actual object PluginRepository {
 
     actual fun toggleScraper(scraperId: String, enabled: Boolean) = Unit
 
+    actual fun toggleRepositoryScrapers(repositoryUrl: String, enabled: Boolean) = Unit
+
+    actual fun toggleAllScrapers(enabled: Boolean) = Unit
+
     actual fun setPluginsEnabled(enabled: Boolean) = Unit
 
     actual fun setGroupStreamsByRepository(enabled: Boolean) = Unit

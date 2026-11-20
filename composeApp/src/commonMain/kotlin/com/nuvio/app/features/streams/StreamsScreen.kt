@@ -1,6 +1,8 @@
 package com.nuvio.app.features.streams
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.material3.Surface
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.horizontalScroll
@@ -955,6 +957,7 @@ private fun LazyListScope.streamSection(
         item(key = "header_$sectionKey") {
             StreamSectionHeader(
                 addonName = group.addonName,
+                addonId = group.addonId,
                 isLoading = group.isLoading,
                 fetchingText = fetchingText,
             )
@@ -1047,6 +1050,7 @@ internal fun streamCardRenderKey(
 @Composable
 private fun StreamSectionHeader(
     addonName: String,
+    addonId: String = "",
     isLoading: Boolean,
     fetchingText: String,
     modifier: Modifier = Modifier,
@@ -1058,14 +1062,54 @@ private fun StreamSectionHeader(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        Text(
-            text = addonName,
-            style = MaterialTheme.typography.bodyMedium.copy(
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Bold,
-            ),
-            color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.9f),
-        )
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                text = addonName,
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                ),
+                color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.9f),
+            )
+            val isCloudStream = addonId.startsWith("cloudstream:") || addonId == "cloudstream"
+            val isPlugin = addonId.startsWith("plugin:") || addonId.startsWith("plugin-repo:")
+            if (isCloudStream) {
+                Surface(
+                    shape = RoundedCornerShape(4.dp),
+                    color = Color(0xFF2E7D32).copy(alpha = 0.25f),
+                    border = BorderStroke(1.dp, Color(0xFF4CAF50).copy(alpha = 0.7f)),
+                ) {
+                    Text(
+                        text = "CloudStream",
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                        ),
+                        color = Color(0xFF81C784),
+                    )
+                }
+            } else if (isPlugin) {
+                Surface(
+                    shape = RoundedCornerShape(4.dp),
+                    color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.5f)),
+                ) {
+                    Text(
+                        text = "Plugin",
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                        ),
+                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                    )
+                }
+            }
+        }
         AnimatedVisibility(visible = isLoading, enter = fadeIn(), exit = fadeOut()) {
             Text(
                 text = fetchingText,

@@ -419,7 +419,7 @@ internal suspend fun <T> runCatchingUnlessCancelled(block: suspend () -> T): Res
 
 // Detached provider task timeout. Leaves enough headroom for the callback-based
 // loadLinks contract, while being bounded.
-private const val CLOUDSTREAM_PROVIDER_STREAM_TIMEOUT_MS = 60_000L
+private const val CLOUDSTREAM_PROVIDER_STREAM_TIMEOUT_MS = 20_000L
 private const val CLOUDSTREAM_SEARCH_CANDIDATE_LIMIT = 3
 
 internal fun PluginRuntimeResult.toStreamItem(
@@ -624,7 +624,7 @@ private fun List<CloudStreamSearchItem>.providerRankedCloudStreamFallbacks(
         .filter { item ->
             val candidateYear = item.year
                 ?: item.name.normalizedCloudStreamSearchTitle().trailingCloudStreamReleaseYear()
-            request.year == null || candidateYear == null || candidateYear == request.year
+            request.year == null || candidateYear == null || kotlin.math.abs(candidateYear - request.year) <= 1
         }
         // Provider search endpoints already return relevance-ranked results. A localized
         // title (for example "Les Evades") must not be discarded solely because it is
@@ -640,10 +640,11 @@ private fun CloudStreamSearchItem.matchScore(requestedTitle: String, requestedYe
     if (requestedCanonical.isBlank() || candidateCanonical.isBlank()) return null
 
     val candidateYear = year ?: candidateTitle.trailingCloudStreamReleaseYear()
-    if (requestedYear != null && candidateYear != null && requestedYear != candidateYear) return null
+    if (requestedYear != null && candidateYear != null && kotlin.math.abs(candidateYear - requestedYear) > 1) return null
 
     val yearBonus = when {
         requestedYear != null && candidateYear == requestedYear -> 25
+        requestedYear != null && candidateYear != null && kotlin.math.abs(candidateYear - requestedYear) <= 1 -> 15
         candidateYear != null -> 1
         else -> 0
     }
@@ -732,7 +733,11 @@ internal fun CloudStreamLoadItem.matchesCloudStreamRequest(
     allowProviderRankedFallback: Boolean = false,
 ): Boolean {
     val requestedType = normalizeCloudStreamNuvioType(request.type)
-    if (!type.matchesCloudStreamType(requestedType)) return false
+    val typeMatches = type.matchesCloudStreamType(requestedType) ||
+        type == CloudStreamTvType.Other ||
+        type == CloudStreamTvType.Torrent ||
+        allowProviderRankedFallback
+    if (!typeMatches) return false
 
     val requestedTitles = request.titleCandidates
         .map { title -> title.normalizedCloudStreamSearchTitle() }
@@ -750,8 +755,8 @@ internal fun CloudStreamLoadItem.matchesCloudStreamRequest(
     val searchYear = searchItem.year ?: searchItem.name.normalizedCloudStreamSearchTitle().trailingCloudStreamReleaseYear()
     val loadedYear = year ?: loadedTitle.trailingCloudStreamReleaseYear()
     if (requestedYear != null) {
-        if (searchYear != null && searchYear != requestedYear) return false
-        if (loadedYear != null && loadedYear != requestedYear) return false
+        if (searchYear != null && kotlin.math.abs(searchYear - requestedYear) > 1) return false
+        if (loadedYear != null && kotlin.math.abs(loadedYear - requestedYear) > 1) return false
     }
 
     return titleMatches || allowProviderRankedFallback

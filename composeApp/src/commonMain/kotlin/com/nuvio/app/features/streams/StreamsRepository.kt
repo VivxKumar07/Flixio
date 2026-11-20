@@ -41,10 +41,10 @@ import kotlinx.coroutines.launch
 object StreamsRepository {
     private val log = Logger.withTag("StreamsRepo")
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    // Throttled to 6 concurrent providers to balance scraping throughput with ART memory.
-    private val cloudStreamSemaphore = Semaphore(6)
-    // 30 s per-provider timeout (applied after acquiring a semaphore permit).
-    private const val CLOUDSTREAM_PROVIDER_TIMEOUT_MS = 30_000L
+    // Throttled concurrent providers to balance scraping throughput with ART memory.
+    private val cloudStreamSemaphore = Semaphore(12)
+    // 12 s per-provider timeout (applied after acquiring a semaphore permit).
+    private const val CLOUDSTREAM_PROVIDER_TIMEOUT_MS = 12_000L
     private val _uiState = MutableStateFlow(StreamsUiState())
     val uiState: StateFlow<StreamsUiState> = _uiState.asStateFlow()
 
@@ -645,42 +645,51 @@ object StreamsRepository {
                 val includeScraperNameInSubtitle = false
                 providerGroup.scrapers.forEach { scraper ->
                     launch {
-                        val completion = PluginRepository.executeScraper(
-                            scraper = scraper,
-                            tmdbId = pluginContentId(
-                                videoId = videoId,
+                        val completion = try {
+                            PluginRepository.executeScraper(
+                                scraper = scraper,
+                                tmdbId = pluginContentId(
+                                    videoId = videoId,
+                                    season = season,
+                                    episode = episode,
+                                ),
+                                mediaType = type,
                                 season = season,
                                 episode = episode,
-                            ),
-                            mediaType = type,
-                            season = season,
-                            episode = episode,
-                        ).fold(
-                            onSuccess = { results ->
-                                val filteredResults = results.filterNot { result ->
-                                    result.isExcludedByPluginQualityFilter(pluginUiState.excludedQualities)
-                                }
-                                StreamLoadCompletion.PluginScraper(
-                                    addonId = providerGroup.addonId,
-                                    streams = filteredResults.map { result ->
-                                        result.toStreamItem(
-                                            scraper = scraper,
-                                            addonName = providerGroup.addonName,
-                                            addonId = providerGroup.addonId,
-                                            includeScraperNameInSubtitle = includeScraperNameInSubtitle,
-                                        )
-                                    },
-                                    error = null,
-                                )
-                            },
-                            onFailure = { error ->
-                                StreamLoadCompletion.PluginScraper(
-                                    addonId = providerGroup.addonId,
-                                    streams = emptyList(),
-                                    error = error.message ?: getString(Res.string.streams_failed_to_load_scraper, scraper.name),
-                                )
-                            },
-                        )
+                            ).fold(
+                                onSuccess = { results ->
+                                    val filteredResults = results.filterNot { result ->
+                                        result.isExcludedByPluginQualityFilter(pluginUiState.excludedQualities)
+                                    }
+                                    StreamLoadCompletion.PluginScraper(
+                                        addonId = providerGroup.addonId,
+                                        streams = filteredResults.map { result ->
+                                            result.toStreamItem(
+                                                scraper = scraper,
+                                                addonName = providerGroup.addonName,
+                                                addonId = providerGroup.addonId,
+                                                includeScraperNameInSubtitle = includeScraperNameInSubtitle,
+                                            )
+                                        },
+                                        error = null,
+                                    )
+                                },
+                                onFailure = { error ->
+                                    StreamLoadCompletion.PluginScraper(
+                                        addonId = providerGroup.addonId,
+                                        streams = emptyList(),
+                                        error = error.message ?: getString(Res.string.streams_failed_to_load_scraper, scraper.name),
+                                    )
+                                },
+                            )
+                        } catch (e: Throwable) {
+                            log.w(e) { "Plugin scraper failed with uncaught error: ${scraper.name}" }
+                            StreamLoadCompletion.PluginScraper(
+                                addonId = providerGroup.addonId,
+                                streams = emptyList(),
+                                error = e.message ?: getString(Res.string.streams_failed_to_load_scraper, scraper.name),
+                            )
+                        }
                         publishCompletion(completion)
                     }
                 }
@@ -801,6 +810,15 @@ object StreamsRepository {
                     }
 
                 }
+            }
+
+            _uiState.update { current ->
+                val finalizedGroups = current.groups.map { if (it.isLoading) it.copy(isLoading = false) else it }
+                current.copy(
+                    groups = finalizedGroups,
+                    isAnyLoading = false,
+                    emptyStateReason = finalizedGroups.toEmptyStateReason(false),
+                )
             }
 
             for (availabilityJob in debridAvailabilityJobs) {

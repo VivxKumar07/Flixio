@@ -629,4 +629,37 @@ actual object CloudStreamRepository {
         }
         return location
     }
+
+    actual fun exportSyncPayload(): String {
+        initialize()
+        val current = _uiState.value
+        val syncPayload = CloudStreamSyncPayload(
+            repositories = current.repositories.map { it.manifest.sourceUrl },
+            securityWarningAccepted = current.securityWarningAccepted,
+            enabledPluginInternalNames = current.plugins.filter { it.isRunnable }.map { it.metadata.internalName },
+        )
+        return json.encodeToString(syncPayload)
+    }
+
+    actual suspend fun importSyncPayload(payload: String) {
+        if (payload.isBlank()) return
+        initialize()
+        val syncPayload = runCatching { json.decodeFromString<CloudStreamSyncPayload>(payload) }.getOrNull() ?: return
+        if (syncPayload.securityWarningAccepted && !_uiState.value.securityWarningAccepted) {
+            acceptSecurityWarning()
+        }
+        val currentRepoUrls = _uiState.value.repositories.map { it.manifest.sourceUrl }.toSet()
+        val missingRepos = syncPayload.repositories.filter { it !in currentRepoUrls }
+        for (repoUrl in missingRepos) {
+            runCatching { addRepository(repoUrl) }
+        }
+        if (syncPayload.enabledPluginInternalNames.isNotEmpty()) {
+            val toInstall = _uiState.value.plugins.filter { plugin ->
+                plugin.metadata.internalName in syncPayload.enabledPluginInternalNames && !plugin.isInstalled
+            }.map { it.metadata.id.value }
+            if (toInstall.isNotEmpty()) {
+                runCatching { installAndEnablePlugins(toInstall) }
+            }
+        }
+    }
 }

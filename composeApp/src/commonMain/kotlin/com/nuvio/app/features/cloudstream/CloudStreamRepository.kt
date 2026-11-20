@@ -82,6 +82,9 @@ expect object CloudStreamRepository {
     suspend fun loadByExternalId(providerId: String, externalId: String): Result<CloudStreamLoadItem?>
     suspend fun load(providerId: String, data: String): Result<CloudStreamLoadItem>
     suspend fun loadLinks(providerId: String, data: String): Result<List<CloudStreamPlaybackSource>>
+
+    fun exportSyncPayload(): String
+    suspend fun importSyncPayload(payload: String)
 }
 
 internal expect object CloudStreamPlatformStorage {

@@ -4,6 +4,7 @@ import co.touchlab.kermit.Logger
 import com.nuvio.app.core.auth.AuthRepository
 import com.nuvio.app.core.auth.AuthState
 import com.nuvio.app.core.network.SupabaseProvider
+import com.nuvio.app.features.cloudstream.CloudStreamRepository
 import com.nuvio.app.features.collection.CollectionMobileSettingsRepository
 import com.nuvio.app.features.collection.CollectionMobileSettingsStorage
 import com.nuvio.app.features.debrid.DebridSettingsRepository
@@ -222,6 +223,7 @@ object ProfileSettingsSync {
             TraktCommentsSettings.enabled.map { "trakt_comments" },
             EpisodeReleaseNotificationsRepository.uiState.map { "episode_release_alerts" },
             FlixioSpecialsSettingsRepository.currentSettings.map { "flixio_specials" },
+            CloudStreamRepository.uiState.map { "cloudstream_${it.repositories.size}_${it.plugins.count { p -> p.isRunnable }}" },
         )
 
         observeJob = scope.launch {
@@ -287,6 +289,7 @@ object ProfileSettingsSync {
                     episodeReleaseAlertsEnabled = EpisodeReleaseNotificationsRepository.uiState.value.isEnabled,
                 ),
                 flixioSpecialsPayload = FlixioSpecialsSettingsRepository.exportBackupJson(),
+                cloudStreamSyncPayload = CloudStreamRepository.exportSyncPayload(),
             ),
         )
     }
@@ -363,6 +366,11 @@ object ProfileSettingsSync {
         if (blob.features.flixioSpecialsPayload.isNotBlank()) {
             FlixioSpecialsSettingsRepository.importBackupJson(blob.features.flixioSpecialsPayload)
         }
+        if (blob.features.cloudStreamSyncPayload.isNotBlank()) {
+            scope.launch {
+                CloudStreamRepository.importSyncPayload(blob.features.cloudStreamSyncPayload)
+            }
+        }
     }
 
     private fun ensureRepositoriesLoaded() {
@@ -381,6 +389,7 @@ object ProfileSettingsSync {
         TraktCommentsSettings.ensureLoaded()
         EpisodeReleaseNotificationsRepository.ensureLoaded()
         FlixioSpecialsSettingsRepository.ensureLoaded()
+        CloudStreamRepository.initialize()
     }
 
     private fun buildSignature(blob: MobileProfileSettingsBlob): String =
@@ -413,6 +422,7 @@ private data class MobileProfileSettingsFeatures(
     @SerialName("trakt_comments_settings") val traktCommentsSettings: JsonObject = JsonObject(emptyMap()),
     @SerialName("notifications_settings") val notificationsSettings: NotificationsSettingsPayload = NotificationsSettingsPayload(),
     @SerialName("flixio_specials_payload") val flixioSpecialsPayload: String = "",
+    @SerialName("cloudstream_sync_payload") val cloudStreamSyncPayload: String = "",
 )
 
 @Serializable

@@ -407,22 +407,22 @@ actual object PluginRepository {
         mediaType: String,
         season: Int?,
         episode: Int?,
-    ): Result<List<PluginRuntimeResult>> {
-        val resolvedTmdbId = resolvePluginTmdbId(
-            tmdbId = tmdbId,
-            mediaType = mediaType,
-        )
-
-        return runCatching {
-            PluginRuntime.executePlugin(
-                code = scraper.code,
-                tmdbId = resolvedTmdbId,
-                mediaType = normalizePluginType(mediaType),
-                season = season,
-                episode = episode,
-                scraperId = scraper.id,
+    ): Result<List<PluginRuntimeResult>> = runCatching {
+        val resolvedTmdbId = runCatching {
+            resolvePluginTmdbId(
+                tmdbId = tmdbId,
+                mediaType = mediaType,
             )
-        }
+        }.getOrDefault(tmdbId)
+
+        PluginRuntime.executePlugin(
+            code = scraper.code,
+            tmdbId = resolvedTmdbId,
+            mediaType = normalizePluginType(mediaType),
+            season = season,
+            episode = episode,
+            scraperId = scraper.id,
+        )
     }
 
     private suspend fun resolvePluginTmdbId(

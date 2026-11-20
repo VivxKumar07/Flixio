@@ -215,6 +215,13 @@ internal data class StoredCloudStreamState(
 )
 
 @Serializable
+data class CloudStreamSyncPayload(
+    val repositories: List<String> = emptyList(),
+    val securityWarningAccepted: Boolean = false,
+    val enabledPluginInternalNames: List<String> = emptyList(),
+)
+
+@Serializable
 internal data class StoredCloudStreamRepository(
     val manifestUrl: String,
     val name: String,

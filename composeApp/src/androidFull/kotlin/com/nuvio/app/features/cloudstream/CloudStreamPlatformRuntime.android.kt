@@ -1,6 +1,7 @@
 package com.nuvio.app.features.cloudstream
 
 import android.app.Activity
+import android.content.ComponentCallbacks
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.res.AssetManager
@@ -58,12 +59,18 @@ internal actual object CloudStreamPlatformRuntime {
     private val loadedLock = Any()
     private val loaded = linkedMapOf<String, LoadedPlugin>()
     private var appContext: Context? = null
+    private var identityContext: CloudStreamIdentityContext? = null
     private var activityReference: WeakReference<Activity>? = null
 
     actual fun initialize(context: Any?) {
         val androidContext = context as? Context ?: return
-        appContext = androidContext.applicationContext
+        val app = androidContext.applicationContext ?: androidContext
+        appContext = app
         activityReference = (androidContext as? Activity)?.let(::WeakReference)
+        val idContext = identityContext ?: CloudStreamIdentityContext(app).also { identityContext = it }
+        CloudStreamApp.context = idContext
+        setContext(WeakReference(idContext))
+        activityReference?.get()?.let(CommonActivity::setActivityInstance)
     }
 
     actual suspend fun provider(plugin: CloudStreamPluginItem): CloudStreamProvider? {
@@ -72,7 +79,11 @@ internal actual object CloudStreamPlatformRuntime {
             loadMutex.withLock {
                 synchronized(loadedLock) {
                     loaded[plugin.metadata.id.value]?.provider
-                        ?: loadPlugin(plugin).also { loaded[plugin.metadata.id.value] = it }.provider
+                        ?: runCatching {
+                            loadPlugin(plugin).also { loaded[plugin.metadata.id.value] = it }.provider
+                        }.onFailure { error ->
+                            log.w(error) { "Could not obtain provider for plugin ${plugin.metadata.internalName}" }
+                        }.getOrNull()
                 }
             }
         }
@@ -134,16 +145,16 @@ internal actual object CloudStreamPlatformRuntime {
         val instance = (pluginClass as Class<out BasePlugin>).getDeclaredConstructor().newInstance()
         instance.filename = file.absolutePath
         PluginManager.currentlyLoading = item.metadata.internalName
-        val identityContext = CloudStreamIdentityContext(context)
-        CloudStreamApp.context = identityContext
-        setContext(WeakReference(identityContext))
+        val idContext = identityContext ?: CloudStreamIdentityContext(context).also { identityContext = it }
+        CloudStreamApp.context = idContext
+        setContext(WeakReference(idContext))
         applyHostCompatibilityDefaults(pluginClassName)
-        if (manifest.requiresResources) instance.attachResources(identityContext, file)
+        if (manifest.requiresResources) instance.attachResources(idContext, file)
 
         val providersBefore = APIHolder.allProviders.toSet()
         val extractorsBefore = extractorApis.toSet()
         try {
-            if (instance is Plugin) instance.load(identityContext) else instance.load()
+            if (instance is Plugin) instance.load(idContext) else instance.load()
             val providers = APIHolder.allProviders
                 .filter { it !in providersBefore || it.sourcePlugin == file.absolutePath }
                 .distinct()
@@ -169,7 +180,7 @@ internal actual object CloudStreamPlatformRuntime {
             return LoadedPlugin(
                 id = item.metadata.id.value,
                 path = file.absolutePath,
-                context = identityContext,
+                context = idContext,
                 instance = instance,
                 providers = providers,
                 extractors = registeredExtractors,
@@ -187,8 +198,9 @@ internal actual object CloudStreamPlatformRuntime {
 
     private fun prepareHostContext(context: Context) {
         activityReference?.get()?.let(CommonActivity::setActivityInstance)
-        CloudStreamApp.context = context
-        setContext(WeakReference(context))
+        val idContext = identityContext ?: CloudStreamIdentityContext(context).also { identityContext = it }
+        CloudStreamApp.context = idContext
+        setContext(WeakReference(idContext))
     }
 
     /**
@@ -247,9 +259,21 @@ internal actual object CloudStreamPlatformRuntime {
     }
 }
 
-private class CloudStreamIdentityContext(base: Context) : ContextWrapper(base) {
+private class CloudStreamIdentityContext(base: Context) : ContextWrapper(
+    if (base is CloudStreamIdentityContext) base.baseContext else base
+) {
     override fun getPackageName(): String = CLOUDSTREAM_PACKAGE_NAME
     override fun getApplicationContext(): Context = this
+
+    override fun registerComponentCallbacks(callback: ComponentCallbacks) {
+        val target = baseContext.applicationContext ?: baseContext
+        target.registerComponentCallbacks(callback)
+    }
+
+    override fun unregisterComponentCallbacks(callback: ComponentCallbacks) {
+        val target = baseContext.applicationContext ?: baseContext
+        target.unregisterComponentCallbacks(callback)
+    }
 
     companion object {
         private const val CLOUDSTREAM_PACKAGE_NAME = "com.lagradost.cloudstream3"

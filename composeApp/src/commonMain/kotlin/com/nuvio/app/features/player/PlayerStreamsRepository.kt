@@ -527,40 +527,49 @@ object PlayerStreamsRepository {
                 val includeScraperNameInSubtitle = false
                 providerGroup.scrapers.forEach { scraper ->
                     launch {
-                        val completion = PluginRepository.executeScraper(
-                            scraper = scraper,
-                            tmdbId = pluginContentId(
-                                videoId = videoId,
+                        val completion = try {
+                            PluginRepository.executeScraper(
+                                scraper = scraper,
+                                tmdbId = pluginContentId(
+                                    videoId = videoId,
+                                    season = season,
+                                    episode = episode,
+                                ),
+                                mediaType = type,
                                 season = season,
                                 episode = episode,
-                            ),
-                            mediaType = type,
-                            season = season,
-                            episode = episode,
-                        ).fold(
-                            onSuccess = { results ->
-                                StreamLoadCompletion.PluginScraper(
-                                    addonId = providerGroup.addonId,
-                                    streams = results.map { result ->
-                                        result.toStreamItem(
-                                            scraper = scraper,
-                                            addonName = providerGroup.addonName,
-                                            addonId = providerGroup.addonId,
-                                            includeScraperNameInSubtitle = includeScraperNameInSubtitle,
-                                        )
-                                    },
-                                    error = null,
-                                )
-                            },
-                            onFailure = { error ->
-                                log.w(error) { "Plugin scraper failed: ${scraper.name}" }
-                                StreamLoadCompletion.PluginScraper(
-                                    addonId = providerGroup.addonId,
-                                    streams = emptyList(),
-                                    error = error.message ?: getString(Res.string.streams_failed_to_load_scraper, scraper.name),
-                                )
-                            },
-                        )
+                            ).fold(
+                                onSuccess = { results ->
+                                    StreamLoadCompletion.PluginScraper(
+                                        addonId = providerGroup.addonId,
+                                        streams = results.map { result ->
+                                            result.toStreamItem(
+                                                scraper = scraper,
+                                                addonName = providerGroup.addonName,
+                                                addonId = providerGroup.addonId,
+                                                includeScraperNameInSubtitle = includeScraperNameInSubtitle,
+                                            )
+                                        },
+                                        error = null,
+                                    )
+                                },
+                                onFailure = { error ->
+                                    log.w(error) { "Plugin scraper failed: ${scraper.name}" }
+                                    StreamLoadCompletion.PluginScraper(
+                                        addonId = providerGroup.addonId,
+                                        streams = emptyList(),
+                                        error = error.message ?: getString(Res.string.streams_failed_to_load_scraper, scraper.name),
+                                    )
+                                },
+                            )
+                        } catch (e: Throwable) {
+                            log.w(e) { "Plugin scraper threw uncaught error: ${scraper.name}" }
+                            StreamLoadCompletion.PluginScraper(
+                                addonId = providerGroup.addonId,
+                                streams = emptyList(),
+                                error = e.message ?: getString(Res.string.streams_failed_to_load_scraper, scraper.name),
+                            )
+                        }
                         publishCompletion(completion)
                     }
                 }
@@ -649,6 +658,15 @@ object PlayerStreamsRepository {
                 }
             }
 
+            stateFlow.update { current ->
+                val finalizedGroups = current.groups.map { if (it.isLoading) it.copy(isLoading = false) else it }
+                current.copy(
+                    groups = finalizedGroups,
+                    isAnyLoading = false,
+                    emptyStateReason = finalizedGroups.toEmptyStateReason(false),
+                )
+            }
+
             for (availabilityJob in debridAvailabilityJobs) {
                 availabilityJob.join()
             }
@@ -680,10 +698,10 @@ object PlayerStreamsRepository {
     }
 }
 
-// Throttled to 6 concurrent providers to balance throughput with ART memory.
-private const val PLAYER_CLOUDSTREAM_STREAM_PROVIDER_CONCURRENCY = 6
-// 30 s per-provider timeout (applied after acquiring a semaphore permit).
-private const val PLAYER_STREAM_PROVIDER_TIMEOUT_MS = 30_000L
+// Throttled concurrent providers to balance throughput with ART memory.
+private const val PLAYER_CLOUDSTREAM_STREAM_PROVIDER_CONCURRENCY = 12
+// 12 s per-provider timeout (applied after acquiring a semaphore permit).
+private const val PLAYER_STREAM_PROVIDER_TIMEOUT_MS = 12_000L
 
 private data class PlayerInstalledStreamAddonTarget(
     val addonName: String,

@@ -31,7 +31,7 @@ import nuvio.composeapp.generated.resources.generic_unknown
 import org.jetbrains.compose.resources.getString
 
 internal const val MAX_CONCURRENT_PLUGINS = 10
-internal const val PLUGIN_TIMEOUT_MS = 60_000L
+internal const val PLUGIN_TIMEOUT_MS = 15_000L
 
 internal object PluginRuntime {
     private val json = Json { ignoreUnknownKeys = true }
@@ -43,7 +43,7 @@ internal object PluginRuntime {
         season: Int?,
         episode: Int?,
         scraperId: String,
-    ): List<PluginRuntimeResult> = withContext(Dispatchers.Default) {
+    ): List<PluginRuntimeResult> = withContext(pluginDispatcher) {
         val scraperSettingsJson = PluginStorage.loadScraperSettings(scraperId) ?: "{}"
         val scraperSettingsMap = runCatching {
             json.decodeFromString<Map<String, JsonElement>>(scraperSettingsJson)
@@ -65,13 +65,14 @@ internal object PluginRuntime {
     suspend fun getPluginSettingsLayout(
         code: String,
         scraperId: String,
-    ): String? = withContext(Dispatchers.Default) {
+    ): String? = withContext(pluginDispatcher) {
         withTimeout(PLUGIN_TIMEOUT_MS) {
-            val jsRuntime = JsRuntime()
+            val jsRuntime = JsRuntime(pluginDispatcher)
             val deferred = CompletableDeferred<String?>()
 
             try {
                 jsRuntime.use {
+                    configurePluginRuntime()
                     val polyfillCode = JsBindings.buildPolyfillCode(
                         scraperIdJson = JsonPrimitive(scraperId).toString(),
                         settingsJson = "{}"
@@ -127,7 +128,7 @@ internal object PluginRuntime {
         scraperId: String,
         scraperSettings: Map<String, JsonElement>,
     ): List<PluginRuntimeResult> {
-        val jsRuntime = JsRuntime()
+        val jsRuntime = JsRuntime(pluginDispatcher)
         val deferred = CompletableDeferred<String>()
 
         val domBridge = DomBridge()
@@ -142,6 +143,7 @@ internal object PluginRuntime {
 
         try {
             jsRuntime.use {
+                configurePluginRuntime()
                 hostRegistry.registerAll(this)
 
                 val settingsJson = JsonObject(scraperSettings).toString()
@@ -181,7 +183,12 @@ internal object PluginRuntime {
                         }
                     })();
                 """.trimIndent()
-                evaluate<Any?>(callCode)
+                try {
+                    evaluate<Any?>(callCode)
+                } catch (e: Throwable) {
+                    deferred.complete("[]")
+                    throw e
+                }
                 
                 deferred.await()
             }

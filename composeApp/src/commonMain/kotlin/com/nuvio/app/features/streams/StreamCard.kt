@@ -1,6 +1,8 @@
 package com.nuvio.app.features.streams
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.material3.Surface
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandHorizontally
@@ -238,6 +240,43 @@ private fun StreamNameWithInstantService(
             style = nameStyle,
             color = MaterialTheme.colorScheme.onSurface,
         )
+        val isCloudStream = stream.addonId.startsWith("cloudstream:") || stream.addonId == "cloudstream"
+        val isPlugin = stream.addonId.startsWith("plugin:") || stream.addonId.startsWith("plugin-repo:")
+        if (isCloudStream) {
+            Spacer(modifier = Modifier.width(6.dp))
+            Surface(
+                shape = RoundedCornerShape(4.dp),
+                color = Color(0xFF2E7D32).copy(alpha = 0.25f),
+                border = BorderStroke(1.dp, Color(0xFF4CAF50).copy(alpha = 0.7f)),
+            ) {
+                Text(
+                    text = "CS3",
+                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp),
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.Bold,
+                    ),
+                    color = Color(0xFF81C784),
+                )
+            }
+        } else if (isPlugin) {
+            Spacer(modifier = Modifier.width(6.dp))
+            Surface(
+                shape = RoundedCornerShape(4.dp),
+                color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.5f)),
+            ) {
+                Text(
+                    text = "Plugin",
+                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp),
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.Bold,
+                    ),
+                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                )
+            }
+        }
         AnimatedVisibility(
             visibleState = visibleState,
             enter = fadeIn(animationSpec = tween(durationMillis = 260)) +

@@ -71,6 +71,29 @@ internal actual object ThemeSettingsStorage {
         store.putBoolean(ProfileScopedKey.of(ambientWallpaperEnabledKey), enabled)
     }
 
+    actual fun loadCustomBackgroundUri(): String? =
+        store.getString(ProfileScopedKey.of("custom_background_uri"))
+
+    actual fun saveCustomBackgroundUri(uri: String?) {
+        val key = ProfileScopedKey.of("custom_background_uri")
+        if (uri.isNullOrBlank()) store.remove(key) else store.putString(key, uri.trim())
+    }
+
+    actual fun loadCustomNavIconColorHex(): Long? =
+        store.getString(ProfileScopedKey.of("custom_nav_icon_color_hex"))?.toLongOrNull()
+
+    actual fun saveCustomNavIconColorHex(hex: Long?) {
+        val key = ProfileScopedKey.of("custom_nav_icon_color_hex")
+        if (hex == null) store.remove(key) else store.putString(key, hex.toString())
+    }
+
+    actual fun loadMediaServersPayload(): String? =
+        store.getString(ProfileScopedKey.of("media_servers_payload"))
+
+    actual fun saveMediaServersPayload(payload: String) {
+        store.putString(ProfileScopedKey.of("media_servers_payload"), payload)
+    }
+
     actual fun loadLiquidGlassNativeTabBarEnabled(): Boolean? =
         store.getBoolean(ProfileScopedKey.of(liquidGlassNativeTabBarEnabledKey))
 

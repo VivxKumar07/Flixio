@@ -243,6 +243,7 @@ fun SearchScreen(
         val homeSectionPadding = remember(maxWidth) {
             homeSectionHorizontalPaddingForWidth(maxWidth.value)
         }
+        var selectedCategory by rememberSaveable(query.trim()) { mutableStateOf<String?>(null) }
         val headerTitle = when {
             query.isNotBlank() -> stringResource(Res.string.compose_nav_search)
             discoverInFocus -> stringResource(Res.string.compose_search_discover_title)
@@ -372,8 +373,41 @@ fun SearchScreen(
                     }
 
                     else -> {
+                        val availableCategories = uiState.sections
+                            .map { it.title.ifBlank { it.addonName } }
+                            .distinct()
+                        if (availableCategories.size > 1) {
+                            item(key = "search_category_chips") {
+                                androidx.compose.foundation.lazy.LazyRow(
+                                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = homeSectionPadding),
+                                    horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
+                                    modifier = Modifier.padding(bottom = 10.dp),
+                                ) {
+                                    item {
+                                        androidx.compose.material3.FilterChip(
+                                            selected = selectedCategory == null,
+                                            onClick = { selectedCategory = null },
+                                            label = { Text("All") },
+                                        )
+                                    }
+                                    items(availableCategories.size) { idx ->
+                                        val cat = availableCategories[idx]
+                                        androidx.compose.material3.FilterChip(
+                                            selected = selectedCategory == cat,
+                                            onClick = { selectedCategory = if (selectedCategory == cat) null else cat },
+                                            label = { Text(cat) },
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        val filteredSections = if (selectedCategory == null) {
+                            uiState.sections
+                        } else {
+                            uiState.sections.filter { (it.title.ifBlank { it.addonName }) == selectedCategory }
+                        }
                         items(
-                            items = uiState.sections.withDuplicateSafeLazyKeys { section -> section.key },
+                            items = filteredSections.withDuplicateSafeLazyKeys { section -> section.key },
                             key = { section -> section.lazyKey },
                         ) { keyedSection ->
                             val section = keyedSection.value

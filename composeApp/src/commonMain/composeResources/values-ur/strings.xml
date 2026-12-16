@@ -1,0 +1,8 @@
+<resources>
+    <string name="app_name">Flixio</string>
+    <string name="compose_nav_home">ہوم</string>
+    <string name="compose_nav_search">تلاش</string>
+    <string name="compose_nav_library">لائبریری</string>
+    <string name="compose_nav_profile">پروفائل</string>
+    <string name="compose_settings_title">ترتیبات</string>
+</resources>

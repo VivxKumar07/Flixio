@@ -30,8 +30,18 @@ internal fun playerLoadingStatusMessage(
     showStatus: Boolean,
     controllerReady: Boolean,
     buffering: Boolean,
-): String? = playerLoadingStatusResource(showStatus, controllerReady, buffering)
-    ?.let { stringResource(it) }
+    bufferedAheadMs: Long = 0L,
+): String? {
+    val base = playerLoadingStatusResource(showStatus, controllerReady, buffering)
+        ?.let { stringResource(it) }
+        ?: return null
+    return if (buffering && bufferedAheadMs > 0L) {
+        val secTenths = (bufferedAheadMs / 100L).coerceAtLeast(1L)
+        "$base • ${secTenths / 10}.${secTenths % 10}s buffered"
+    } else {
+        base
+    }
+}
 
 @Composable
 internal fun subtitleLoadingStatusMessage(): String {

@@ -141,6 +141,10 @@ open class MainActivity : AppCompatActivity() {
         StreamBadgeSettingsStorage.initialize(applicationContext)
         BingeGroupCacheStorage.initialize(applicationContext)
         FlixioSpecialsSettingsStorage.initialize(applicationContext)
+        com.nuvio.app.core.storage.CacheHygiene.initialize(applicationContext)
+        lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            com.nuvio.app.core.storage.CacheHygiene.performStartupTrim()
+        }
         FlixioBackupFileBridge.bindActivity(this)
         lifecycleScope.launch {
             com.nuvio.app.features.settings.FlixioSpecialsSettingsRepository.settings.collect { settings ->

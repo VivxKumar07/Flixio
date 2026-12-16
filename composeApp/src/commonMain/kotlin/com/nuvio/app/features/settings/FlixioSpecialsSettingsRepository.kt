@@ -24,6 +24,10 @@ internal data class FlixioSpecialsSettings(
     val statusBarVisible: Boolean = true,
     val memorySafeExoPlayerBufferEnabled: Boolean = false,
     val hideUnreleasedContent: Boolean = false,
+    val playerControlGlassEnabled: Boolean = true,
+    val hideSkipButtons: Boolean = false,
+    val animeLineSharpenerEnabled: Boolean = false,
+    val onboardingCompleted: Boolean = false,
 
     // Info-Rich Hero Suite
     val infoRichHeroEnabled: Boolean = false,
@@ -92,6 +96,10 @@ internal object FlixioSpecialsSettingsRepository {
     fun setStatusBarVisible(visible: Boolean) = update { copy(statusBarVisible = visible) }
     fun setMemorySafeExoPlayerBufferEnabled(enabled: Boolean) = update { copy(memorySafeExoPlayerBufferEnabled = enabled) }
     fun setHideUnreleasedContent(enabled: Boolean) = update { copy(hideUnreleasedContent = enabled) }
+    fun setPlayerControlGlassEnabled(enabled: Boolean) = update { copy(playerControlGlassEnabled = enabled) }
+    fun setHideSkipButtons(enabled: Boolean) = update { copy(hideSkipButtons = enabled) }
+    fun setAnimeLineSharpenerEnabled(enabled: Boolean) = update { copy(animeLineSharpenerEnabled = enabled) }
+    fun setOnboardingCompleted(completed: Boolean) = update { copy(onboardingCompleted = completed) }
 
     fun setInfoRichHeroEnabled(enabled: Boolean) = update { copy(infoRichHeroEnabled = enabled) }
     fun setStreamingShowcaseVideoPreviewEnabled(enabled: Boolean) = update { copy(streamingShowcaseVideoPreviewEnabled = enabled) }

@@ -81,7 +81,16 @@ object AuthRepository {
                         }
                     }
                     is SessionStatus.RefreshFailure -> {
-                        _state.value = AuthState.Unauthenticated
+                        val session = SupabaseProvider.client.auth.currentSessionOrNull()
+                        if (session?.user != null) {
+                            _state.value = AuthState.Authenticated(
+                                userId = session.user!!.id,
+                                email = session.user?.email,
+                                isAnonymous = false,
+                            )
+                        } else {
+                            _state.value = AuthState.Unauthenticated
+                        }
                     }
                 }
             }

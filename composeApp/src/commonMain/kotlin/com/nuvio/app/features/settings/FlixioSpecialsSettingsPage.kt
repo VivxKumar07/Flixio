@@ -193,6 +193,30 @@ internal fun LazyListScope.flixioSpecialsSettingsContent(
                         onCheckedChange = { FlixioSpecialsSettingsRepository.setHideUnreleasedContent(it) },
                     )
                     SettingsGroupDivider(isTablet = isTablet)
+                    SettingsSwitchRow(
+                        title = "Player Control Glass Background",
+                        description = "Use translucent glass surfaces behind player control buttons",
+                        checked = settings.playerControlGlassEnabled,
+                        isTablet = isTablet,
+                        onCheckedChange = { FlixioSpecialsSettingsRepository.setPlayerControlGlassEnabled(it) },
+                    )
+                    SettingsGroupDivider(isTablet = isTablet)
+                    SettingsSwitchRow(
+                        title = "Hide Skip Buttons",
+                        description = "Hide Skip Intro, Recap, and Outro overlay buttons during playback",
+                        checked = settings.hideSkipButtons,
+                        isTablet = isTablet,
+                        onCheckedChange = { FlixioSpecialsSettingsRepository.setHideSkipButtons(it) },
+                    )
+                    SettingsGroupDivider(isTablet = isTablet)
+                    SettingsSwitchRow(
+                        title = "Anime Line Sharpener",
+                        description = "Apply subtle line-sharpening filter during libmpv anime playback",
+                        checked = settings.animeLineSharpenerEnabled,
+                        isTablet = isTablet,
+                        onCheckedChange = { FlixioSpecialsSettingsRepository.setAnimeLineSharpenerEnabled(it) },
+                    )
+                    SettingsGroupDivider(isTablet = isTablet)
                     SettingsNavigationRow(
                         title = "Custom App Icon",
                         description = "Customize Flixio app launcher icon on your home screen",

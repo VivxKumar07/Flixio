@@ -2,6 +2,7 @@ package com.nuvio.app.features.tmdb
 
 import co.touchlab.kermit.Logger
 import com.nuvio.app.features.addons.httpGetText
+import com.nuvio.app.features.watchprogress.CurrentDateProvider
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.SerialName
@@ -128,11 +129,23 @@ object TmdbService {
 
     suspend fun fetchUpcomingMovies(): List<TmdbTrendingItem> {
         val apiKey = TmdbSettingsRepository.effectiveApiKey()
-        val body = fetch<TmdbTrendingResponse>(
+        val today = CurrentDateProvider.todayIsoDate()
+        val discoverBody = fetch<TmdbTrendingResponse>(
+            endpoint = "discover/movie",
+            apiKey = apiKey,
+            query = mapOf(
+                "primary_release_date.gte" to today,
+                "sort_by" to "popularity.desc",
+            ),
+        )
+        val discoverResults = discoverBody?.results?.filter { !it.posterPath.isNullOrBlank() } ?: emptyList()
+        val upcomingBody = fetch<TmdbTrendingResponse>(
             endpoint = "movie/upcoming",
             apiKey = apiKey,
         )
-        return body?.results ?: emptyList()
+        val upcomingResults = upcomingBody?.results?.filter { !it.posterPath.isNullOrBlank() } ?: emptyList()
+        val combined = (discoverResults + upcomingResults).distinctBy { it.id }
+        return combined.sortedBy { it.releaseDate ?: "9999" }
     }
 }
 

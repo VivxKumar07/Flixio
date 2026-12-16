@@ -11,6 +11,8 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -171,6 +173,7 @@ fun HomeHeroSection(
     BoxWithConstraints(
         modifier = modifier.fillMaxWidth(),
     ) {
+        val heroMaxWidth = maxWidth
         val layout = homeHeroLayout(
             maxWidthDp = maxWidth.value,
             viewportHeightDp = viewportHeight?.value,
@@ -283,6 +286,13 @@ fun HomeHeroSection(
                             .height(layout.heroHeight)
                             .heroStretchZoom(stretchPx),
                     ) {
+                        val isWideDesktop = heroMaxWidth >= 840.dp
+                        val desktopStepPrimaryPx = with(LocalDensity.current) {
+                            if (heroMaxWidth >= 1200.dp) 245.dp.toPx() else 190.dp.toPx()
+                        }
+                        val desktopStepSecondaryPx = with(LocalDensity.current) {
+                            if (heroMaxWidth >= 1200.dp) 150.dp.toPx() else 115.dp.toPx()
+                        }
                         stackLayers.forEach { layer ->
                             key(layer.itemIndex) {
                                 val offsetFromCenter = layer.offset
@@ -290,7 +300,11 @@ fun HomeHeroSection(
                                 val absOffset = abs(offsetFromCenter)
                                 val deckScale = (1f - (absOffset * 0.13f)).coerceIn(0.72f, 1f)
                                 val sign = if (offsetFromCenter >= 0) 1f else -1f
-                                val translationXPx = sign * (absOffset.coerceAtMost(1f) * 0.29f + (absOffset - 1f).coerceAtLeast(0f) * 0.18f) * heroWidthPx
+                                val translationXPx = if (isWideDesktop) {
+                                    sign * (absOffset.coerceAtMost(1f) * desktopStepPrimaryPx + (absOffset - 1f).coerceAtLeast(0f) * desktopStepSecondaryPx)
+                                } else {
+                                    sign * (absOffset.coerceAtMost(1f) * 0.29f + (absOffset - 1f).coerceAtLeast(0f) * 0.18f) * heroWidthPx
+                                }
 
                                 var imageLoaded by remember(layer.itemIndex, items.size) { mutableStateOf(false) }
                                 val cardContentAlpha by animateFloatAsState(
@@ -299,12 +313,25 @@ fun HomeHeroSection(
                                     label = "heroCardContentLoaded",
                                 )
 
-                                val cardHeight = if (layout.isTablet) 318.dp else 282.dp
+                                val cardHeight = when {
+                                    heroMaxWidth >= 1200.dp -> 396.dp
+                                    isWideDesktop -> 348.dp
+                                    layout.isTablet -> 318.dp
+                                    else -> 282.dp
+                                }
+                                val cardAspectRatio = if (isWideDesktop) 1.72f else 0.68f
+                                val cardCornerRadius = if (isWideDesktop) 24.dp else 22.dp
+                                val heroLayerItem = items[layer.itemIndex]
+                                val cardImageModel = if (isWideDesktop) {
+                                    heroLayerItem.banner ?: heroLayerItem.poster
+                                } else {
+                                    heroLayerItem.poster ?: heroLayerItem.banner
+                                }
 
                                 Box(
                                     modifier = Modifier
                                         .height(cardHeight)
-                                        .aspectRatio(0.68f)
+                                        .aspectRatio(cardAspectRatio)
                                         .align(Alignment.Center)
                                         .graphicsLayer {
                                             val offset = scrollOffsetPx
@@ -315,7 +342,7 @@ fun HomeHeroSection(
                                             scaleX = scrollScale * deckScale
                                             scaleY = scrollScale * deckScale
                                         }
-                                        .clip(RoundedCornerShape(22.dp))
+                                        .clip(RoundedCornerShape(cardCornerRadius))
                                         .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (imageLoaded) 0.35f else 0.10f))
                                         .border(
                                             BorderStroke(
@@ -330,14 +357,14 @@ fun HomeHeroSection(
                                                     Color.Transparent
                                                 },
                                             ),
-                                            RoundedCornerShape(22.dp),
+                                            RoundedCornerShape(cardCornerRadius),
                                         )
                                         .clickable(enabled = onItemClick != null && isCenter) {
                                             onItemClick?.invoke(items[layer.itemIndex])
                                         },
                                 ) {
                                     AsyncImage(
-                                        model = items[layer.itemIndex].poster ?: items[layer.itemIndex].banner,
+                                        model = cardImageModel,
                                         contentDescription = items[layer.itemIndex].name,
                                         modifier = Modifier
                                             .fillMaxSize()
@@ -356,6 +383,51 @@ fun HomeHeroSection(
                                             }
                                         },
                                     )
+                                    if (isWideDesktop) {
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .height(132.dp)
+                                                .align(Alignment.BottomCenter)
+                                                .background(
+                                                    Brush.verticalGradient(
+                                                        colors = listOf(
+                                                            Color.Transparent,
+                                                            Color.Black.copy(alpha = 0.78f),
+                                                        ),
+                                                    ),
+                                                ),
+                                        )
+                                        val tmdbLogoUrl = heroLayerItem.logo
+                                        if (!tmdbLogoUrl.isNullOrBlank()) {
+                                            AsyncImage(
+                                                model = tmdbLogoUrl,
+                                                contentDescription = heroLayerItem.name,
+                                                modifier = Modifier
+                                                    .align(Alignment.BottomStart)
+                                                    .padding(start = 24.dp, bottom = 20.dp, end = 24.dp)
+                                                    .widthIn(max = 260.dp)
+                                                    .height(74.dp)
+                                                    .graphicsLayer { alpha = cardContentAlpha },
+                                                alignment = Alignment.BottomStart,
+                                                contentScale = ContentScale.Fit,
+                                            )
+                                        } else {
+                                            Text(
+                                                text = heroLayerItem.name,
+                                                modifier = Modifier
+                                                    .align(Alignment.BottomStart)
+                                                    .padding(start = 24.dp, bottom = 22.dp, end = 24.dp)
+                                                    .graphicsLayer { alpha = cardContentAlpha },
+                                                style = MaterialTheme.typography.headlineSmall,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                color = Color.White,
+                                                maxLines = 2,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                        }
+                                    }
+
                                     val dimAlpha = ((absOffset - 0.20f) * 0.25f).coerceIn(0f, 0.35f)
                                     if (dimAlpha > 0f) {
                                         Box(
@@ -387,6 +459,56 @@ fun HomeHeroSection(
                                 onItemClick?.invoke(items[page % items.size])
                             }
                     )
+                }
+
+                if (heroMaxWidth >= 840.dp && items.size > 1) {
+                    Surface(
+                        modifier = Modifier
+                            .align(Alignment.CenterStart)
+                            .padding(start = 24.dp)
+                            .size(46.dp),
+                        shape = CircleShape,
+                        color = Color(0xCC141414),
+                        contentColor = Color.White,
+                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.18f)),
+                        onClick = {
+                            coroutineScope.launch {
+                                pagerState.animateScrollToPage((pagerState.currentPage - 1).coerceAtLeast(0))
+                            }
+                        },
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
+                                contentDescription = "Previous",
+                                modifier = Modifier.size(26.dp),
+                            )
+                        }
+                    }
+
+                    Surface(
+                        modifier = Modifier
+                            .align(Alignment.CenterEnd)
+                            .padding(end = 24.dp)
+                            .size(46.dp),
+                        shape = CircleShape,
+                        color = Color(0xCC141414),
+                        contentColor = Color.White,
+                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.18f)),
+                        onClick = {
+                            coroutineScope.launch {
+                                pagerState.animateScrollToPage(pagerState.currentPage + 1)
+                            }
+                        },
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                                contentDescription = "Next",
+                                modifier = Modifier.size(26.dp),
+                            )
+                        }
+                    }
                 }
             }
 
@@ -631,10 +753,25 @@ private fun FlatNuvioHeroCarousel(
         }
     }
 
+    val heroCardShape = if (layout.isTablet) RoundedCornerShape(0.dp) else RoundedCornerShape(24.dp)
+
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .heroStretchHeight(layout.heroHeight, stretchPx),
+            .then(if (layout.isTablet) Modifier else Modifier.padding(horizontal = 16.dp))
+            .heroStretchHeight(layout.heroHeight, stretchPx)
+            .clip(heroCardShape)
+            .then(
+                if (layout.isTablet) {
+                    Modifier
+                } else {
+                    Modifier.border(
+                        width = 0.75.dp,
+                        color = Color.White.copy(alpha = 0.08f),
+                        shape = heroCardShape,
+                    )
+                },
+            ),
     ) {
         HorizontalPager(
             state = pagerState,
@@ -662,13 +799,7 @@ private fun FlatNuvioHeroCarousel(
                         modifier = Modifier
                             .fillMaxSize()
                             .graphicsLayer {
-                                val offset = scrollOffsetPx
-                                val scrollScale = heroBackgroundScrollScale(offset)
                                 alpha = layer.visibility
-                                translationX = -layer.offset * heroWidthPx * HERO_BACKGROUND_PARALLAX
-                                translationY = heroBackgroundScrollTranslationY(offset)
-                                scaleX = HERO_BACKGROUND_SCALE * scrollScale
-                                scaleY = HERO_BACKGROUND_SCALE * scrollScale
                             },
                         alignment = if (layout.isTablet) Alignment.TopCenter else Alignment.Center,
                         contentScale = ContentScale.Crop,
@@ -731,7 +862,6 @@ private fun FlatNuvioHeroCarousel(
                         Box(
                             modifier = Modifier.graphicsLayer {
                                 alpha = layer.visibility
-                                translationX = -layer.offset * heroWidthPx * HERO_CONTENT_PARALLAX
                             },
                         ) {
                             HeroContentBlock(
@@ -750,15 +880,15 @@ private fun FlatNuvioHeroCarousel(
                             .clickable(enabled = onItemClick != null) {
                                 onItemClick?.invoke(currentItem)
                             },
-                        color = MaterialTheme.colorScheme.onBackground,
-                        contentColor = MaterialTheme.colorScheme.background,
-                        shape = RoundedCornerShape(40.dp),
+                        color = Color(0xFFF3F4F6),
+                        contentColor = Color(0xFF0E1015),
+                        shape = RoundedCornerShape(12.dp),
                     ) {
                         Text(
                             text = stringResource(Res.string.home_view_details),
-                            modifier = Modifier.padding(horizontal = 28.dp, vertical = 12.dp),
+                            modifier = Modifier.padding(horizontal = 24.dp, vertical = 10.dp),
                             style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = FontWeight.Medium,
                         )
                     }
                 }
@@ -766,13 +896,19 @@ private fun FlatNuvioHeroCarousel(
                 if (items.size > 1) {
                     Spacer(modifier = Modifier.height(if (layout.isTablet) 14.dp else 12.dp))
                     Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
+                        val accentColor = MaterialTheme.nuvio.colors.accent
                         items.forEachIndexed { index, _ ->
                             val activeFraction = visiblePages
                                 .firstOrNull { it.itemIndex == index }
                                 ?.visibility ?: 0f
+                            val barColor = if (activeFraction > 0.5f) {
+                                accentColor
+                            } else {
+                                Color.White.copy(alpha = 0.24f)
+                            }
                             Box(
                                 modifier = Modifier
                                     .clickable {
@@ -782,13 +918,10 @@ private fun FlatNuvioHeroCarousel(
                                             )
                                         }
                                     }
-                                    .clip(CircleShape)
-                                    .background(MaterialTheme.colorScheme.onBackground)
-                                    .graphicsLayer {
-                                        alpha = 0.35f + (0.57f * activeFraction)
-                                    }
-                                    .width(8.dp + (24.dp * activeFraction))
-                                    .height(8.dp),
+                                    .clip(RoundedCornerShape(1.dp))
+                                    .background(barColor)
+                                    .width(20.dp + (16.dp * activeFraction))
+                                    .height(2.dp),
                             )
                         }
                     }
@@ -1024,7 +1157,7 @@ internal fun homeHeroLayout(
         when {
             maxWidthDp >= 1200f -> HomeHeroLayout(
                 isTablet = true,
-                heroHeight = 355.dp,
+                heroHeight = 420.dp,
                 contentMaxWidth = 640.dp,
                 contentWidthFraction = 0.56f,
                 contentHorizontalPadding = 56.dp,
@@ -1034,7 +1167,7 @@ internal fun homeHeroLayout(
             )
             maxWidthDp >= 840f -> HomeHeroLayout(
                 isTablet = true,
-                heroHeight = 345.dp,
+                heroHeight = 374.dp,
                 contentMaxWidth = 560.dp,
                 contentWidthFraction = 0.62f,
                 contentHorizontalPadding = 40.dp,

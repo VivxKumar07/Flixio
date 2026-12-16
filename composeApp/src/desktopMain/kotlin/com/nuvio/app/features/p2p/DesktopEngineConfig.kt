@@ -1,32 +1,6 @@
 package com.nuvio.app.features.p2p
 
-import com.nuvio.engine.NuvioEngineConfig
-import com.nuvio.engine.NuvioTorrentProfile
-import com.nuvio.engine.NuvioUploadMode
 import java.io.File
-
-internal fun buildNuvioEngineConfig(
-    stateDirectory: File,
-    cacheDirectory: File,
-    uploadEnabled: Boolean,
-    torrentProfile: P2pTorrentProfile,
-    diskCacheCapacityBytes: Long,
-): NuvioEngineConfig = NuvioEngineConfig(
-    dataDirectory = stateDirectory,
-    cacheDirectory = cacheDirectory,
-    diskCacheCapacityBytes = diskCacheCapacityBytes,
-    torrentProfile = when (torrentProfile) {
-        P2pTorrentProfile.SOFT -> NuvioTorrentProfile.Soft
-        P2pTorrentProfile.BALANCED -> NuvioTorrentProfile.Balanced
-        P2pTorrentProfile.FAST -> NuvioTorrentProfile.Fast
-    },
-    uploadMode = if (uploadEnabled) {
-        NuvioUploadMode.Unlimited
-    } else {
-        NuvioUploadMode.Disabled
-    },
-    streamInactivityTimeoutMilliseconds = 0,
-)
 
 internal fun migrateNestedPayloadDirectory(cacheDirectory: File) {
     val payloadDirectory = File(cacheDirectory, "payload")

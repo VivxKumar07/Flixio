@@ -957,7 +957,7 @@ fun HomeScreen(
             val todayDate = CurrentDateProvider.todayIsoDate()
             val filteredUpcoming = upcomingItems.filter { item ->
                 val releaseDate = item.releaseDate ?: ""
-                releaseDate > todayDate
+                releaseDate.isBlank() || releaseDate >= todayDate
             }
             tmdbUpcomingList = filteredUpcoming.map { item ->
                 val title = item.title ?: item.name ?: "Upcoming"
@@ -1085,18 +1085,18 @@ fun HomeScreen(
                                 ),
                             )
                         }
-                        cornerGlow(radiusFactor = 1.25f, alpha = 0.40f)
-                        cornerGlow(radiusFactor = 0.80f, alpha = 0.45f)
-                        cornerGlow(radiusFactor = 0.45f, alpha = 0.55f)
+                        cornerGlow(radiusFactor = 1.25f, alpha = 0.095f)
+                        cornerGlow(radiusFactor = 0.85f, alpha = 0.125f)
+                        cornerGlow(radiusFactor = 0.45f, alpha = 0.16f)
                     }
 
                     if (heroSpreadColor != Color.Transparent) {
                         drawRect(
                             brush = Brush.radialGradient(
                                 colors = listOf(
-                                    heroSpreadColor.copy(alpha = 0.30f),
-                                    heroSpreadColor.copy(alpha = 0.15f),
-                                    heroSpreadColor.copy(alpha = 0.04f),
+                                    heroSpreadColor.copy(alpha = 0.22f),
+                                    heroSpreadColor.copy(alpha = 0.11f),
+                                    heroSpreadColor.copy(alpha = 0.03f),
                                     Color.Transparent,
                                 ),
                                 center = Offset(size.width * 0.5f, size.height * 0.22f),
@@ -1163,6 +1163,22 @@ fun HomeScreen(
                                 .windowInsetsPadding(WindowInsets.statusBars)
                                 .padding(horizontal = homeSectionPadding)
                                 .padding(top = 12.dp, bottom = 0.dp),
+                        )
+                    }
+                }
+
+                if (networkStatusUiState.isOfflineLike) {
+                    item(key = "home_offline_banner", contentType = "offline_banner") {
+                        NuvioNetworkOfflineCard(
+                            condition = networkStatusUiState.condition,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 8.dp),
+                            onRetry = {
+                                NetworkStatusRepository.requestRefresh(force = true)
+                                AddonRepository.refreshAll()
+                                HomeRepository.refresh(addonsUiState.addons.enabledAddons(), force = true)
+                            },
                         )
                     }
                 }

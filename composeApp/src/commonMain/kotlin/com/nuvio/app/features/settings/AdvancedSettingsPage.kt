@@ -144,6 +144,26 @@ internal fun LazyListScope.advancedSettingsContent(
                         }
                     },
                 )
+                SettingsGroupDivider(isTablet = isTablet)
+                var cacheBytes by remember {
+                    mutableStateOf(com.nuvio.app.core.storage.CacheHygiene.measureTotalCacheBytes())
+                }
+                var appCacheCleared by rememberSaveable { mutableStateOf(false) }
+                val cacheMb = ((cacheBytes / (1024.0 * 1024.0)) * 10.0).toLong() / 10.0
+                SettingsNavigationRow(
+                    title = "Clear App Cache",
+                    description = if (appCacheCleared) {
+                        "Cache cleared • $cacheMb MB remaining"
+                    } else {
+                        "Images, subtitles, updates & torrent buffer • $cacheMb MB used"
+                    },
+                    isTablet = isTablet,
+                    onClick = {
+                        com.nuvio.app.core.storage.CacheHygiene.clearAppCaches()
+                        cacheBytes = com.nuvio.app.core.storage.CacheHygiene.measureTotalCacheBytes()
+                        appCacheCleared = true
+                    },
+                )
             }
         }
     }

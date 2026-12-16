@@ -7,10 +7,14 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.rounded.Group
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.dp
 import com.nuvio.app.features.p2p.P2pStreamingState
 import com.nuvio.app.features.p2p.formatP2pMegabytes
 import com.nuvio.app.features.p2p.formatP2pSpeed
@@ -221,6 +225,58 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi() {
             p2pRebufferProgress = p2pRebufferProgress,
         )
         RenderPlayerModals(displayedPositionMs = displayedPositionMs)
+
+        val watchPartyState = com.nuvio.app.features.watchparty.WatchPartyRepository.uiState.collectAsState().value
+        androidx.compose.runtime.LaunchedEffect(displayedPositionMs, playbackSnapshot.isPlaying, watchPartyState.isActive) {
+            if (watchPartyState.isActive) {
+                com.nuvio.app.features.watchparty.WatchPartyRepository.updatePlaybackPosition(
+                    positionMs = displayedPositionMs,
+                    isPlaying = playbackSnapshot.isPlaying,
+                )
+            }
+        }
+        if (!isInPip && controlsVisible && !watchPartyState.isPanelOpen) {
+            androidx.compose.material3.Surface(
+                onClick = { com.nuvio.app.features.watchparty.WatchPartyRepository.togglePanel() },
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(999.dp),
+                color = androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.55f),
+                modifier = Modifier
+                    .align(androidx.compose.ui.Alignment.TopEnd)
+                    .padding(top = 18.dp, end = 18.dp),
+            ) {
+                androidx.compose.foundation.layout.Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                    horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp),
+                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                ) {
+                    androidx.compose.material3.Icon(
+                        imageVector = androidx.compose.material.icons.Icons.Rounded.Group,
+                        contentDescription = "Watch Party",
+                        tint = androidx.compose.ui.graphics.Color.White,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    androidx.compose.material3.Text(
+                        text = watchPartyState.session?.roomCode ?: "Watch Party",
+                        color = androidx.compose.ui.graphics.Color.White,
+                        style = androidx.compose.material3.MaterialTheme.typography.labelMedium,
+                    )
+                }
+            }
+        }
+        if (!isInPip && watchPartyState.isPanelOpen) {
+            val activeProfileName = com.nuvio.app.features.profiles.ProfileRepository.state.collectAsState().value
+                .activeProfile?.name ?: "Guest"
+            com.nuvio.app.features.watchparty.WatchPartyPanel(
+                state = watchPartyState,
+                title = title,
+                profileName = activeProfileName,
+                streamLabel = activeStreamTitle,
+                currentPositionMs = displayedPositionMs,
+                onCatchUpSeek = { targetMs -> playerController?.seekTo(targetMs) },
+                onClosePanel = { com.nuvio.app.features.watchparty.WatchPartyRepository.setPanelOpen(false) },
+                modifier = Modifier.align(androidx.compose.ui.Alignment.CenterEnd),
+            )
+        }
     }
 }
 
@@ -399,6 +455,7 @@ private fun BoxScope.RenderPlaybackOverlays(
                 showStatus = true,
                 controllerReady = playerController != null,
                 buffering = playbackSnapshot.isLoading,
+                bufferedAheadMs = (playbackSnapshot.bufferedPositionMs - playbackSnapshot.positionMs).coerceAtLeast(0L),
             )
         } else null,
         p2pInitialLoadingProgress = p2pInitialLoadingProgress,

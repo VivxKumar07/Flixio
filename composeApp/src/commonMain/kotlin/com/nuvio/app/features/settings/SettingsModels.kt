@@ -163,6 +163,11 @@ internal enum class SettingsPage(
         category = SettingsCategory.General,
         parentPage = Integrations,
     ),
+    MediaServers(
+        titleRes = Res.string.compose_settings_page_integrations,
+        category = SettingsCategory.General,
+        parentPage = Integrations,
+    ),
     Telegram(
         titleRes = Res.string.compose_settings_page_telegram,
         category = SettingsCategory.General,

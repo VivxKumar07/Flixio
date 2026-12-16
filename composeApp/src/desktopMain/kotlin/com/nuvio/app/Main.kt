@@ -140,10 +140,15 @@ fun main(args: Array<String>) {
                 (window.contentPane as? JComponent)?.isOpaque = true
             }
             LaunchedEffect(window, appIconState.selected) {
-                val backgroundSuffix = "-transparent"
-                val iconPath = "icons/app-icon-${appIconState.selected.key}$backgroundSuffix.png"
-                Thread.currentThread().contextClassLoader.getResourceAsStream(iconPath)?.use { stream ->
-                    ImageIO.read(stream)?.let { image ->
+                val iconPath = if (appIconState.selected.key == "original") {
+                    "icons/flixio-app-icon.png"
+                } else {
+                    "icons/app-icon-${appIconState.selected.key}-transparent.png"
+                }
+                val stream = Thread.currentThread().contextClassLoader.getResourceAsStream(iconPath)
+                    ?: Thread.currentThread().contextClassLoader.getResourceAsStream("icons/flixio-app-icon.png")
+                stream?.use { s ->
+                    ImageIO.read(s)?.let { image ->
                         window.iconImages = listOf(image)
                     }
                 }

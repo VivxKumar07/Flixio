@@ -9,10 +9,6 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import nuvio.composeapp.generated.resources.Res
-import nuvio.composeapp.generated.resources.clash_display_bold
-import nuvio.composeapp.generated.resources.clash_display_medium
-import nuvio.composeapp.generated.resources.clash_display_regular
-import nuvio.composeapp.generated.resources.clash_display_semibold
 import nuvio.composeapp.generated.resources.cursive
 import nuvio.composeapp.generated.resources.google_sans
 import nuvio.composeapp.generated.resources.jetbrains_sans_bold
@@ -20,29 +16,36 @@ import nuvio.composeapp.generated.resources.jetbrains_sans_regular
 import nuvio.composeapp.generated.resources.jetbrains_sans_semibold
 import nuvio.composeapp.generated.resources.manrope
 import nuvio.composeapp.generated.resources.netflix_sans
+import nuvio.composeapp.generated.resources.plus_jakarta_sans
 import org.jetbrains.compose.resources.Font
 
-private var cachedClashDisplayFontFamily: FontFamily? = null
+private var cachedHeadingFontFamily: FontFamily? = null
 private var cachedBodyFontFamily: FontFamily? = null
 
 /**
- * Clash Display font family - primary display and brand font for Flixio.
- * Used for the Flixio wordmark, major headings, hero titles, and prominent titles.
+ * Plus Jakarta Sans font family - primary display and heading font for Flixio.
+ */
+val HeadingFontFamily: FontFamily
+    @Composable
+    get() {
+        val cached = cachedHeadingFontFamily
+        if (cached != null) return cached
+        val created = FontFamily(
+            Font(Res.font.plus_jakarta_sans, FontWeight.Bold, FontStyle.Normal),
+            Font(Res.font.plus_jakarta_sans, FontWeight.SemiBold, FontStyle.Normal),
+            Font(Res.font.plus_jakarta_sans, FontWeight.Medium, FontStyle.Normal),
+            Font(Res.font.plus_jakarta_sans, FontWeight.Normal, FontStyle.Normal),
+        )
+        cachedHeadingFontFamily = created
+        return created
+    }
+
+/**
+ * Backward compatibility alias for [HeadingFontFamily].
  */
 val ClashDisplayFontFamily: FontFamily
     @Composable
-    get() {
-        val cached = cachedClashDisplayFontFamily
-        if (cached != null) return cached
-        val created = FontFamily(
-            Font(Res.font.clash_display_bold, FontWeight.Bold, FontStyle.Normal),
-            Font(Res.font.clash_display_semibold, FontWeight.SemiBold, FontStyle.Normal),
-            Font(Res.font.clash_display_medium, FontWeight.Medium, FontStyle.Normal),
-            Font(Res.font.clash_display_regular, FontWeight.Normal, FontStyle.Normal),
-        )
-        cachedClashDisplayFontFamily = created
-        return created
-    }
+    get() = HeadingFontFamily
 
 /**
  * Manrope font family - secondary / body typography family for UI, descriptions, metadata, and controls.

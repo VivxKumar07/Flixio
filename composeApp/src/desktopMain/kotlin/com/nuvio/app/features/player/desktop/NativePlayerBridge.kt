@@ -21,10 +21,7 @@ internal object NativePlayerBridge {
         "WebView2Loader.dll",
     )
     private val preloadStarted = AtomicBoolean(false)
-
-    init {
-        loadNativeLibrary()
-    }
+    val isAvailable: Boolean = runCatching { loadNativeLibrary() }.isSuccess
 
     /**
      * Linux only: initialize GTK before any AWT/Compose/Skia code runs, so GDK's
@@ -120,6 +117,7 @@ internal object NativePlayerBridge {
     private val controlsPageAssets: ControlsPageAssets by lazy { exportControlsPageAssets() }
 
     fun preloadAsync() {
+        if (!isAvailable) return
         if (!preloadStarted.compareAndSet(false, true)) return
         Thread {
             val controlsPage = runCatching { controlsPageAssets }

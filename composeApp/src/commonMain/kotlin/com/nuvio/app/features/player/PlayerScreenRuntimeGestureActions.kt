@@ -147,7 +147,7 @@ internal fun PlayerScreenRuntime.showVolumeFeedback(level: PlayerAudioLevel) {
             messageArgs = if (level.isMuted) emptyList() else listOf("$percentage%"),
             icon = if (level.isMuted) GestureFeedbackIcon.VolumeMuted else GestureFeedbackIcon.Volume,
             isDanger = level.isMuted || isBoosted,
-            level = if (level.isMuted) 0f else (level.fraction / 1.5f).coerceIn(0f, 1f),
+            level = if (level.isMuted) 0f else (level.fraction / 2.0f).coerceIn(0f, 1f),
         ),
     )
 }

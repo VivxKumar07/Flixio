@@ -1294,8 +1294,13 @@ private class NuvioLibmpvView(
         setVo(videoOutput.mpvValue)
         mpv.setOptionString("profile", "fast")
         mpv.setOptionString("hwdec", if (hardwareDecodingEnabled) "auto" else "no")
-        if (yuv420pEnabled) {
-            mpv.setOptionString("vf", "format=yuv420p")
+        val animeSharpener = com.nuvio.app.features.settings.FlixioSpecialsSettingsRepository.snapshot().animeLineSharpenerEnabled
+        val vfChain = buildList {
+            if (yuv420pEnabled) add("format=yuv420p")
+            if (animeSharpener) add("unsharp=luma_msize_x=5:luma_msize_y=5:luma_amount=0.8")
+        }.joinToString(",")
+        if (vfChain.isNotEmpty()) {
+            mpv.setOptionString("vf", vfChain)
         }
         mpv.setOptionString("msg-level", "all=warn")
         mpv.setOptionString("tls-verify", "yes")

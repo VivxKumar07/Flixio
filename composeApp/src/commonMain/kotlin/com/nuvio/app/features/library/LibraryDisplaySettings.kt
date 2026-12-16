@@ -22,9 +22,17 @@ enum class LibrarySortOption {
     TITLE_DESC,
 }
 
+enum class LibraryWatchedFilter {
+    ALL,
+    UNWATCHED,
+    WATCHED,
+}
+
 data class LibraryDisplaySettingsUiState(
     val layoutMode: LibraryLayoutMode = LibraryLayoutMode.HORIZONTAL,
     val sortOption: LibrarySortOption = LibrarySortOption.DEFAULT,
+    val rememberedSectionKey: String? = null,
+    val rememberedType: String? = null,
 )
 
 object LibraryDisplaySettingsRepository {
@@ -61,6 +69,20 @@ object LibraryDisplaySettingsRepository {
         persist()
     }
 
+    fun setRememberedSectionKey(sectionKey: String?) {
+        ensureLoaded()
+        if (_uiState.value.rememberedSectionKey == sectionKey) return
+        _uiState.value = _uiState.value.copy(rememberedSectionKey = sectionKey, rememberedType = null)
+        persist()
+    }
+
+    fun setRememberedType(type: String?) {
+        ensureLoaded()
+        if (_uiState.value.rememberedType == type) return
+        _uiState.value = _uiState.value.copy(rememberedType = type)
+        persist()
+    }
+
     private fun loadFromDisk() {
         hasLoaded = true
         _uiState.value = decodeLibraryDisplaySettings(LibraryDisplaySettingsStorage.loadPayload())
@@ -81,6 +103,11 @@ internal data class LibraryVerticalProjection(
     val selectedSectionKey: String?,
     val availableTypes: List<String>,
     val selectedType: String?,
+    val availableGenres: List<String> = emptyList(),
+    val selectedGenre: String? = null,
+    val availableYears: List<String> = emptyList(),
+    val selectedYear: String? = null,
+    val watchedFilter: LibraryWatchedFilter = LibraryWatchedFilter.ALL,
     val entries: List<LibraryVerticalEntry>,
 )
 
@@ -147,6 +174,10 @@ internal fun buildLibraryVerticalProjection(
     sourceMode: LibrarySourceMode,
     selectedSectionKey: String?,
     selectedType: String?,
+    selectedGenre: String? = null,
+    selectedYear: String? = null,
+    watchedFilter: LibraryWatchedFilter = LibraryWatchedFilter.ALL,
+    isItemWatched: (LibraryItem) -> Boolean = { false },
     sortOption: LibrarySortOption,
 ): LibraryVerticalProjection {
     val availableSections = if (sourceMode.isRemoteTrackingSource) sections else emptyList()
@@ -177,8 +208,30 @@ internal fun buildLibraryVerticalProjection(
     val effectiveType = selectedType
         ?.normalizedLibraryType()
         ?.takeIf { it in availableTypes }
-    val filteredEntries = deduplicatedEntries.values.filter { entry ->
+    val typeFiltered = deduplicatedEntries.values.filter { entry ->
         effectiveType == null || (entry.item.mediaCategory ?: entry.item.type).normalizedLibraryType() == effectiveType
+    }
+    val availableGenres = typeFiltered
+        .flatMap { it.item.genres }
+        .map { it.trim() }
+        .filter { it.isNotBlank() }
+        .distinct()
+        .sorted()
+    val effectiveGenre = selectedGenre?.trim()?.takeIf { it in availableGenres }
+    val availableYears = typeFiltered
+        .mapNotNull { extractLibraryYear(it.item.releaseInfo) }
+        .distinct()
+        .sortedDescending()
+    val effectiveYear = selectedYear?.trim()?.takeIf { it in availableYears }
+    val filteredEntries = typeFiltered.filter { entry ->
+        val matchesGenre = effectiveGenre == null || entry.item.genres.any { it.trim().equals(effectiveGenre, ignoreCase = true) }
+        val matchesYear = effectiveYear == null || extractLibraryYear(entry.item.releaseInfo) == effectiveYear
+        val matchesWatched = when (watchedFilter) {
+            LibraryWatchedFilter.ALL -> true
+            LibraryWatchedFilter.WATCHED -> isItemWatched(entry.item)
+            LibraryWatchedFilter.UNWATCHED -> !isItemWatched(entry.item)
+        }
+        matchesGenre && matchesYear && matchesWatched
     }
     val entryByKey = filteredEntries.associateBy { entry -> libraryDisplayItemKey(entry.item) }
     val sortedEntries = sortLibraryItems(
@@ -192,15 +245,27 @@ internal fun buildLibraryVerticalProjection(
         selectedSectionKey = selectedSection?.type,
         availableTypes = availableTypes,
         selectedType = effectiveType,
+        availableGenres = availableGenres,
+        selectedGenre = effectiveGenre,
+        availableYears = availableYears,
+        selectedYear = effectiveYear,
+        watchedFilter = watchedFilter,
         entries = sortedEntries,
     )
 }
+
+private val LibraryYearRegex = Regex("(19|20)\\d{2}")
+
+private fun extractLibraryYear(releaseInfo: String?): String? =
+    releaseInfo?.let { LibraryYearRegex.find(it)?.value }
 
 internal fun encodeLibraryDisplaySettings(state: LibraryDisplaySettingsUiState): String =
     LibraryDisplaySettingsJson.encodeToString(
         StoredLibraryDisplaySettings(
             layoutMode = state.layoutMode.name,
             sortOption = state.sortOption.name,
+            rememberedSectionKey = state.rememberedSectionKey,
+            rememberedType = state.rememberedType,
         ),
     )
 
@@ -219,6 +284,8 @@ internal fun decodeLibraryDisplaySettings(payload: String?): LibraryDisplaySetti
         sortOption = stored?.sortOption
             ?.let { value -> LibrarySortOption.entries.firstOrNull { it.name == value } }
             ?: LibrarySortOption.DEFAULT,
+        rememberedSectionKey = stored?.rememberedSectionKey,
+        rememberedType = stored?.rememberedType,
     )
 }
 
@@ -251,4 +318,6 @@ internal val LibrarySourceMode.isRemoteTrackingSource: Boolean
 private data class StoredLibraryDisplaySettings(
     @SerialName("layout_mode") val layoutMode: String = LibraryLayoutMode.HORIZONTAL.name,
     @SerialName("sort_option") val sortOption: String = LibrarySortOption.DEFAULT.name,
+    @SerialName("remembered_section_key") val rememberedSectionKey: String? = null,
+    @SerialName("remembered_type") val rememberedType: String? = null,
 )

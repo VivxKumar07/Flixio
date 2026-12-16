@@ -45,6 +45,12 @@ object ThemeSettingsRepository {
     private val _navBarGlowEnabled = MutableStateFlow(true)
     val navBarGlowEnabled: StateFlow<Boolean> = _navBarGlowEnabled.asStateFlow()
 
+    private val _customBackgroundUri = MutableStateFlow<String?>(null)
+    val customBackgroundUri: StateFlow<String?> = _customBackgroundUri.asStateFlow()
+
+    private val _customNavIconColorHex = MutableStateFlow<Long?>(null)
+    val customNavIconColorHex: StateFlow<Long?> = _customNavIconColorHex.asStateFlow()
+
     private var hasLoaded = false
     private var observesMembership = false
 
@@ -71,6 +77,8 @@ object ThemeSettingsRepository {
         _selectedAppLanguage.value = AppLanguage.DEVICE
         _navBarGlowEnabled.value = true
         _navBarStyle.value = NavBarStyle.ADAPTIVE
+        _customBackgroundUri.value = null
+        _customNavIconColorHex.value = null
     }
 
     private fun loadFromDisk() {
@@ -98,6 +106,8 @@ object ThemeSettingsRepository {
         _selectedAppLanguage.value = appLanguage
         _navBarGlowEnabled.value = ThemeSettingsStorage.loadNavBarGlowEnabled() ?: true
         _navBarStyle.value = NavBarStyle.fromKey(ThemeSettingsStorage.loadNavBarStyle())
+        _customBackgroundUri.value = ThemeSettingsStorage.loadCustomBackgroundUri()
+        _customNavIconColorHex.value = ThemeSettingsStorage.loadCustomNavIconColorHex()
     }
 
     fun setTheme(theme: AppTheme) {
@@ -163,6 +173,21 @@ object ThemeSettingsRepository {
         if (_navBarGlowEnabled.value == enabled) return
         _navBarGlowEnabled.value = enabled
         ThemeSettingsStorage.saveNavBarGlowEnabled(enabled)
+    }
+
+    fun setCustomBackgroundUri(uri: String?) {
+        ensureLoaded()
+        val normalized = uri?.trim()?.takeIf { it.isNotEmpty() }
+        if (_customBackgroundUri.value == normalized) return
+        _customBackgroundUri.value = normalized
+        ThemeSettingsStorage.saveCustomBackgroundUri(normalized)
+    }
+
+    fun setCustomNavIconColorHex(hex: Long?) {
+        ensureLoaded()
+        if (_customNavIconColorHex.value == hex) return
+        _customNavIconColorHex.value = hex
+        ThemeSettingsStorage.saveCustomNavIconColorHex(hex)
     }
 
     private fun observeMembership() {

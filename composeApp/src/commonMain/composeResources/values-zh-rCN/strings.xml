@@ -1,0 +1,8 @@
+<resources>
+    <string name="app_name">Flixio</string>
+    <string name="compose_nav_home">首页</string>
+    <string name="compose_nav_search">搜索</string>
+    <string name="compose_nav_library">媒体库</string>
+    <string name="compose_nav_profile">个人资料</string>
+    <string name="compose_settings_title">设置</string>
+</resources>

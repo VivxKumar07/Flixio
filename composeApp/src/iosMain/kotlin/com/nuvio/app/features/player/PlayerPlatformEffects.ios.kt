@@ -70,11 +70,20 @@ actual fun EnterImmersivePlayerMode(keepScreenAwake: Boolean) {
     }
 }
 
+@OptIn(kotlinx.cinterop.ExperimentalForeignApi::class)
 @Composable
 actual fun ManagePlayerPictureInPicture(
     isPlaying: Boolean,
     videoSize: IntSize,
-) = Unit
+) {
+    LaunchedEffect(isPlaying) {
+        runCatching {
+            val session = platform.AVFAudio.AVAudioSession.sharedInstance()
+            session.setCategory(platform.AVFAudio.AVAudioSessionCategoryPlayback, error = null)
+            session.setActive(isPlaying, error = null)
+        }
+    }
+}
 
 @Composable
 actual fun rememberIsInPictureInPicture(): Boolean = false

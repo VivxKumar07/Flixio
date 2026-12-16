@@ -18,6 +18,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -102,6 +104,7 @@ fun LibraryScreen(
     onPosterLongClick: ((LibraryItem, LibrarySection) -> Unit)? = null,
     onSectionViewAllClick: ((LibrarySection, LibrarySortOption) -> Unit)? = null,
     onCloudFilePlay: ((CloudLibraryItem, CloudLibraryFile) -> Unit)? = null,
+    onMediaServerItemPlay: ((com.nuvio.app.features.mediaservers.MediaServerLibraryItem) -> Unit)? = null,
     onConnectCloudClick: (() -> Unit)? = null,
     onDownloadsClick: (() -> Unit)? = null,
     disintegrationRequest: DisintegrationRequest<String>? = null,
@@ -111,6 +114,10 @@ fun LibraryScreen(
         LibraryRepository.uiState
     }.collectAsStateWithLifecycle()
     val cloudUiState by CloudLibraryRepository.uiState.collectAsStateWithLifecycle()
+    val mediaServerUiState by remember {
+        com.nuvio.app.features.mediaservers.MediaServerRepository.ensureLoaded()
+        com.nuvio.app.features.mediaservers.MediaServerRepository.uiState
+    }.collectAsStateWithLifecycle()
     val cloudSettings by remember {
         DebridSettingsRepository.ensureLoaded()
         DebridSettingsRepository.uiState
@@ -137,8 +144,11 @@ fun LibraryScreen(
         selectedTypeName?.let { runCatching { CloudLibraryItemType.valueOf(it) }.getOrNull() }
     }
     var selectedCloudItemKey by rememberSaveable { mutableStateOf<String?>(null) }
-    var selectedLibrarySectionKey by rememberSaveable { mutableStateOf<String?>(null) }
-    var selectedLibraryType by rememberSaveable { mutableStateOf<String?>(null) }
+    var selectedLibrarySectionKey by rememberSaveable { mutableStateOf(displaySettings.rememberedSectionKey) }
+    var selectedLibraryType by rememberSaveable { mutableStateOf(displaySettings.rememberedType) }
+    var selectedLibraryGenre by rememberSaveable { mutableStateOf<String?>(null) }
+    var selectedLibraryYear by rememberSaveable { mutableStateOf<String?>(null) }
+    var selectedWatchedFilter by rememberSaveable { mutableStateOf(LibraryWatchedFilter.ALL) }
     val coroutineScope = rememberCoroutineScope()
     val listState = rememberLazyListState()
     ScreenActivityEffect(listState) { screenActive ->
@@ -165,6 +175,11 @@ fun LibraryScreen(
         uiState.sourceMode,
         selectedLibrarySectionKey,
         selectedLibraryType,
+        selectedLibraryGenre,
+        selectedLibraryYear,
+        selectedWatchedFilter,
+        watchedUiState.watchedKeys,
+        fullyWatchedSeriesKeys,
         displaySettings,
         sourceMode,
     ) {
@@ -174,6 +189,16 @@ fun LibraryScreen(
                 sourceMode = uiState.sourceMode,
                 selectedSectionKey = selectedLibrarySectionKey,
                 selectedType = selectedLibraryType,
+                selectedGenre = selectedLibraryGenre,
+                selectedYear = selectedLibraryYear,
+                watchedFilter = selectedWatchedFilter,
+                isItemWatched = { item ->
+                    WatchingState.isPosterWatched(
+                        watchedKeys = watchedUiState.watchedKeys,
+                        item = item.toMetaPreview(),
+                        fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
+                    )
+                },
                 sortOption = displaySettings.sortOption,
             )
         } else {
@@ -436,8 +461,19 @@ fun LibraryScreen(
                                 onSectionSelected = { sectionKey ->
                                     selectedLibrarySectionKey = sectionKey
                                     selectedLibraryType = null
+                                    selectedLibraryGenre = null
+                                    selectedLibraryYear = null
+                                    LibraryDisplaySettingsRepository.setRememberedSectionKey(sectionKey)
                                 },
-                                onTypeSelected = { type -> selectedLibraryType = type },
+                                onTypeSelected = { type ->
+                                    selectedLibraryType = type
+                                    selectedLibraryGenre = null
+                                    selectedLibraryYear = null
+                                    LibraryDisplaySettingsRepository.setRememberedType(type)
+                                },
+                                onGenreSelected = { genre -> selectedLibraryGenre = genre },
+                                onYearSelected = { year -> selectedLibraryYear = year },
+                                onWatchedFilterSelected = { filter -> selectedWatchedFilter = filter },
                                 onSortSelected = LibraryDisplaySettingsRepository::setSortOption,
                                 modifier = libraryContentTransitionModifier()
                                     .padding(horizontal = 16.dp),
@@ -462,6 +498,75 @@ fun LibraryScreen(
                                 onPosterClick = onPosterClick,
                                 onPosterLongClick = onPosterLongClick,
                             )
+                        }
+                    }
+                }
+            }
+
+            if (sourceMode == LibraryViewMode.Saved && mediaServerUiState.libraryItems.isNotEmpty()) {
+                item(key = "library-media-servers-section") {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(
+                            text = "Media Servers",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 16.dp),
+                        )
+                        androidx.compose.foundation.lazy.LazyRow(
+                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            items(
+                                items = mediaServerUiState.libraryItems,
+                                key = { "${it.serverId}:${it.id}" },
+                            ) { serverItem ->
+                                Column(
+                                    modifier = Modifier
+                                        .width(114.dp)
+                                        .clickable(enabled = serverItem.streamUrl != null) {
+                                            onMediaServerItemPlay?.invoke(serverItem)
+                                        },
+                                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(166.dp)
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .background(MaterialTheme.colorScheme.surfaceContainer),
+                                    ) {
+                                        if (!serverItem.posterUrl.isNullOrBlank()) {
+                                            coil3.compose.AsyncImage(
+                                                model = serverItem.posterUrl,
+                                                contentDescription = serverItem.title,
+                                                contentScale = ContentScale.Crop,
+                                                modifier = Modifier.fillMaxSize(),
+                                            )
+                                        }
+                                        Surface(
+                                            shape = RoundedCornerShape(6.dp),
+                                            color = androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.72f),
+                                            modifier = Modifier.align(Alignment.TopStart).padding(6.dp),
+                                        ) {
+                                            Text(
+                                                text = serverItem.serverType.displayName,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = androidx.compose.ui.graphics.Color.White,
+                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                            )
+                                        }
+                                    }
+                                    Text(
+                                        text = serverItem.title,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
                         }
                     }
                 }

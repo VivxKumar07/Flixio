@@ -1227,6 +1227,27 @@ internal fun MainAppContent(
             }
         }
 
+        val onContinueWatchingMarkWatched: (ContinueWatchingItem) -> Unit = { item ->
+            continueWatchingDisintegrationRequests.arm(continueWatchingItemKey(item))
+            com.nuvio.app.features.watched.WatchedRepository.markWatched(
+                com.nuvio.app.features.watched.WatchedItem(
+                    id = item.parentMetaId,
+                    type = item.parentMetaType,
+                    name = item.title,
+                    poster = item.poster,
+                    releaseInfo = null,
+                    season = item.seasonNumber,
+                    episode = item.episodeNumber,
+                    videoId = item.videoId,
+                    markedAtEpochMs = 0L,
+                ),
+            )
+            WatchProgressRepository.clearProgress(
+                videoId = item.videoId,
+                parentMetaId = item.parentMetaId,
+            )
+        }
+
         val onContinueWatchingLongPress: (ContinueWatchingItem) -> Unit = { item ->
             hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
             val zoomAnchor = PosterZoomAnchorHolder.consume()
@@ -1399,6 +1420,29 @@ internal fun MainAppContent(
                                         ) {
                                             NuvioToastController.show(cloudLibraryPlayFailedText)
                                         }
+                                    }
+                                },
+                                onMediaServerItemPlay = { item ->
+                                    val streamUrl = item.streamUrl
+                                    if (!streamUrl.isNullOrBlank()) {
+                                        val playerLaunch = PlayerLaunch(
+                                            profileId = activePlaybackProfileId,
+                                            title = item.title,
+                                            sourceUrl = streamUrl,
+                                            sourceHeaders = emptyMap(),
+                                            sourceResponseHeaders = emptyMap(),
+                                            poster = item.posterUrl,
+                                            background = item.backdropUrl,
+                                            streamTitle = item.title,
+                                            providerName = item.serverType.displayName,
+                                            contentType = item.type,
+                                            videoId = item.id,
+                                            parentMetaId = item.id,
+                                            parentMetaType = item.type,
+                                            initialPositionMs = item.resumePositionMs,
+                                        )
+                                        val launchId = PlayerLaunchStore.put(playerLaunch)
+                                        navController.navigate(PlayerRoute(launchId = launchId, title = playerLaunch.title))
                                     }
                                 },
                                 onConnectCloudClick = {
@@ -1960,9 +2004,25 @@ internal fun MainAppContent(
                     ?.let { item -> { onContinueWatchingStartFromBeginning(item) } },
                 onPlayManually = selectedContinueWatchingForActions
                     ?.let { item -> { onContinueWatchingPlayManually(item) } },
+                onMarkWatched = selectedContinueWatchingForActions
+                    ?.takeIf { !it.isCloudLibraryContinueWatchingItem() }
+                    ?.let { item -> { onContinueWatchingMarkWatched(item) } },
                 onRemove = {
                     selectedContinueWatchingForActions?.let(onContinueWatchingRemove)
                 },
+            )
+
+            val flixioOnboardingSettings by com.nuvio.app.features.settings.FlixioSpecialsSettingsRepository.settings
+                .collectAsStateWithLifecycle()
+            var onboardingDismissedThisSession by remember { mutableStateOf(false) }
+            com.nuvio.app.features.settings.FlixioOnboardingSheet(
+                visible = !flixioOnboardingSettings.onboardingCompleted && !onboardingDismissedThisSession,
+                onOpenSettingsPage = { page ->
+                    onboardingDismissedThisSession = true
+                    requestedSettingsPageName = page.name
+                    activateTab(AppScreenTab.Settings)
+                },
+                onDismiss = { onboardingDismissedThisSession = true },
             )
 
             TrackingListPickerDialog(

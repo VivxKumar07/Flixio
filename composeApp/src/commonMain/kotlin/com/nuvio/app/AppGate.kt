@@ -340,10 +340,18 @@ internal fun AppGate(
                 }
             }
             is AuthState.Unauthenticated -> {
-                ProfileRepository.clearInMemory()
-                profileSelectionLoading = false
-                profileSelectionTransitionActive = false
-                gateScreen = AppGateScreen.Auth.name
+                val cached = profileState.profiles
+                val isOffline = networkStatusUiState.isOfflineLike
+                if (cached.isNotEmpty()) {
+                    enterProfileGate(cached, syncOnEnter = false)
+                } else if (isOffline) {
+                    AuthRepository.signInAnonymously()
+                } else {
+                    ProfileRepository.clearInMemory()
+                    profileSelectionLoading = false
+                    profileSelectionTransitionActive = false
+                    gateScreen = AppGateScreen.Auth.name
+                }
             }
             is AuthState.Authenticated -> {
                 val authenticatedState = authState as AuthState.Authenticated

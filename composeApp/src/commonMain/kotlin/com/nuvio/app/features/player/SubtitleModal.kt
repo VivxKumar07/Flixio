@@ -406,6 +406,7 @@ private fun SubtitleOptionRow(
     val sourceLabel: String
     val title: String
     val metadata: String?
+    val formatBadge: String?
 
     when (option) {
         is SubtitleSelectionOption.BuiltIn -> {
@@ -420,12 +421,16 @@ private fun SubtitleOptionRow(
             } else {
                 null
             }
+            formatBadge = detectSubtitleFormatBadge(option.track.label, option.track.id)
         }
 
         is SubtitleSelectionOption.Addon -> {
             sourceLabel = option.subtitle.addonName ?: stringResource(Res.string.addon_title)
-            title = languageLabelForCode(option.subtitle.language)
+            title = option.subtitle.label?.takeIf { it.isNotBlank() }
+                ?: option.subtitle.title?.takeIf { it.isNotBlank() }
+                ?: languageLabelForCode(option.subtitle.language)
             metadata = option.subtitle.display.takeIf { it.isNotBlank() && it != title }
+            formatBadge = detectSubtitleFormatBadge(option.subtitle.url, option.subtitle.label)
         }
     }
 
@@ -443,7 +448,15 @@ private fun SubtitleOptionRow(
             modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            SubtitleSourceChip(label = sourceLabel, selected = selected)
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                SubtitleSourceChip(label = sourceLabel, selected = selected)
+                if (formatBadge != null) {
+                    SubtitleSourceChip(label = formatBadge, selected = selected)
+                }
+            }
             Text(
                 text = title,
                 color = if (selected) tokens.colors.onAccent else Color.White,
@@ -544,4 +557,17 @@ private suspend fun LazyListState.scrollItemIntoViewIfNeeded(targetIndex: Int) {
     if (targetIndex < 0) return
     if (layoutInfo.visibleItemsInfo.any { it.index == targetIndex }) return
     scrollToItem(targetIndex)
+}
+
+private fun detectSubtitleFormatBadge(vararg hints: String?): String? {
+    val combined = hints.filterNotNull().joinToString(" ").lowercase()
+    return when {
+        "ass" in combined || "substation" in combined -> "ASS"
+        "ssa" in combined -> "SSA"
+        "vtt" in combined || "webvtt" in combined -> "VTT"
+        "srt" in combined || "subrip" in combined -> "SRT"
+        "pgs" in combined || "hdmv" in combined -> "PGS"
+        "tx3g" in combined -> "TX3G"
+        else -> null
+    }
 }

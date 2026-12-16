@@ -296,6 +296,38 @@ fun SubtitleStylePanel(
                     onStyleChanged(style.copy(outlineEnabled = true, outlineColor = color))
                 },
             )
+            if (style.outlineEnabled) {
+                Text(
+                    text = "Outline Width",
+                    color = Color.White.copy(alpha = 0.72f),
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                SubtitleStyleStepper(
+                    value = "${style.outlineWidth.coerceIn(1, 6)} px",
+                    onDecrease = {
+                        onStyleChanged(style.copy(outlineWidth = (style.outlineWidth - 1).coerceAtLeast(1)))
+                    },
+                    onIncrease = {
+                        onStyleChanged(style.copy(outlineWidth = (style.outlineWidth + 1).coerceAtMost(6)))
+                    },
+                )
+            }
+            if (style.outlineEnabled) {
+                Text(
+                    text = "Outline Width",
+                    color = Color.White.copy(alpha = 0.72f),
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                SubtitleStyleStepper(
+                    value = "${style.outlineWidth}px",
+                    onDecrease = {
+                        onStyleChanged(style.copy(outlineWidth = (style.outlineWidth - 1).coerceAtLeast(1)))
+                    },
+                    onIncrease = {
+                        onStyleChanged(style.copy(outlineWidth = (style.outlineWidth + 1).coerceAtMost(6)))
+                    },
+                )
+            }
         }
 
         SubtitleStyleSection(title = "Depth Shadow") {

@@ -272,21 +272,37 @@ internal fun CoroutineScope.launchPlayerNextEpisodeAutoPlay(
             }
         }
 
-        val selected = selectedStream?.let { stream ->
-            when (val result = DirectDebridPlaybackResolver.resolveToPlayableStream(stream, nextVideo.season, nextVideo.episode)) {
-                is DirectDebridPlayableResult.Success -> result.stream
-                else -> {
-                    result.toastMessage()?.let { NuvioToastController.show(it) }
-                    PlayerStreamsRepository.loadEpisodeStreams(
-                        type = type,
-                        videoId = nextVideo.id,
-                        season = nextVideo.season,
-                        episode = nextVideo.episode,
-                        forceRefresh = true,
-                    )
-                    null
+        val candidateStreams = buildList {
+            selectedStream?.let(::add)
+            val allAvailable = PlayerStreamsRepository.episodeStreamsState.value.groups.flatMap { it.streams }
+            allAvailable.forEach { candidate ->
+                if (none { it === candidate || (it.url != null && it.url == candidate.url && it.infoHash == candidate.infoHash) }) {
+                    add(candidate)
                 }
             }
+        }
+        var selected: StreamItem? = null
+        for (candidate in candidateStreams) {
+            when (val result = DirectDebridPlaybackResolver.resolveToPlayableStream(candidate, nextVideo.season, nextVideo.episode)) {
+                is DirectDebridPlayableResult.Success -> {
+                    selected = result.stream
+                    break
+                }
+                else -> {
+                    if (candidate === selectedStream) {
+                        result.toastMessage()?.let { NuvioToastController.show(it) }
+                    }
+                }
+            }
+        }
+        if (selected == null && selectedStream != null) {
+            PlayerStreamsRepository.loadEpisodeStreams(
+                type = type,
+                videoId = nextVideo.id,
+                season = nextVideo.season,
+                episode = nextVideo.episode,
+                forceRefresh = true,
+            )
         }
         onSearchingChanged(false)
         if (selected != null) {

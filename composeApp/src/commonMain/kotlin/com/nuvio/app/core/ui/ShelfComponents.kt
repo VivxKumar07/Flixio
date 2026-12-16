@@ -1,12 +1,20 @@
 package com.nuvio.app.core.ui
 import androidx.compose.runtime.remember
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -22,17 +30,27 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.gestures.stopScroll
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
@@ -42,6 +60,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
+import coil3.compose.AsyncImagePainter
+import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.home_view_all
 import nuvio.composeapp.generated.resources.poster_logo_content_description
@@ -64,6 +84,8 @@ enum class NuvioViewAllPillSize {
     Compact,
 }
 
+private val LocalDesktopPosterMinWidthDp = compositionLocalOf { 0 }
+
 @Composable
 fun <T> NuvioShelfSection(
     title: String,
@@ -82,6 +104,7 @@ fun <T> NuvioShelfSection(
     itemContent: @Composable (T) -> Unit,
 ) {
     val tokens = MaterialTheme.nuvio
+    val coroutineScope = rememberCoroutineScope()
     ScreenActivityEffect(state) { active ->
         if (!active) state.stopScroll()
     }
@@ -98,48 +121,132 @@ fun <T> NuvioShelfSection(
             )
         }
         val resolvedRowCount = rowCount.coerceIn(1, 4)
-        if (resolvedRowCount <= 1) {
-            LazyRow(
-                modifier = rowModifier,
-                state = state,
-                contentPadding = rowContentPadding,
-                horizontalArrangement = Arrangement.spacedBy(itemSpacing),
-            ) {
-                if (key != null) {
-                    items(
-                        items = entries.withDuplicateSafeLazyKeys(key),
-                        key = { entry -> entry.lazyKey },
-                    ) { keyedEntry ->
-                        if (animatePlacement) {
-                            Box(modifier = Modifier.animateItem()) { itemContent(keyedEntry.value) }
+        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+            val isWideDesktop = maxWidth >= 840.dp
+            val desktopMinWidthDp = when {
+                maxWidth >= 1400.dp -> 190
+                isWideDesktop -> 168
+                else -> 0
+            }
+            val effectiveSpacing = if (isWideDesktop) maxOf(itemSpacing, 14.dp) else itemSpacing
+            CompositionLocalProvider(LocalDesktopPosterMinWidthDp provides desktopMinWidthDp) {
+                if (resolvedRowCount <= 1) {
+                    LazyRow(
+                        modifier = rowModifier,
+                        state = state,
+                        contentPadding = rowContentPadding,
+                        horizontalArrangement = Arrangement.spacedBy(effectiveSpacing),
+                    ) {
+                        if (key != null) {
+                            items(
+                                items = entries.withDuplicateSafeLazyKeys(key),
+                                key = { entry -> entry.lazyKey },
+                            ) { keyedEntry ->
+                                if (animatePlacement) {
+                                    Box(modifier = Modifier.animateItem()) { itemContent(keyedEntry.value) }
+                                } else {
+                                    itemContent(keyedEntry.value)
+                                }
+                            }
                         } else {
-                            itemContent(keyedEntry.value)
+                            items(entries) { entry ->
+                                if (animatePlacement) {
+                                    Box(modifier = Modifier.animateItem()) { itemContent(entry) }
+                                } else {
+                                    itemContent(entry)
+                                }
+                            }
                         }
                     }
                 } else {
-                    items(entries) { entry ->
-                        if (animatePlacement) {
-                            Box(modifier = Modifier.animateItem()) { itemContent(entry) }
-                        } else {
-                            itemContent(entry)
+                    val columns = entries.chunked(resolvedRowCount)
+                    LazyRow(
+                        modifier = rowModifier,
+                        state = state,
+                        contentPadding = rowContentPadding,
+                        horizontalArrangement = Arrangement.spacedBy(effectiveSpacing),
+                    ) {
+                        items(columns) { column ->
+                            Column(verticalArrangement = Arrangement.spacedBy(effectiveSpacing)) {
+                                for (item in column) {
+                                    itemContent(item)
+                                }
+                            }
                         }
                     }
                 }
             }
-        } else {
-            val columns = entries.chunked(resolvedRowCount)
-            LazyRow(
-                modifier = rowModifier,
-                state = state,
-                contentPadding = rowContentPadding,
-                horizontalArrangement = Arrangement.spacedBy(itemSpacing),
-            ) {
-                items(columns) { column ->
-                    Column(verticalArrangement = Arrangement.spacedBy(itemSpacing)) {
-                        for (item in column) {
-                            itemContent(item)
-                        }
+
+            if (isWideDesktop && entries.isNotEmpty()) {
+                val totalColumns = if (resolvedRowCount <= 1) entries.size else entries.chunked(resolvedRowCount).size
+                DesktopRowScrollArrows(
+                    state = state,
+                    totalItems = totalColumns,
+                    modifier = Modifier.matchParentSize(),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+internal fun DesktopRowScrollArrows(
+    state: LazyListState,
+    totalItems: Int,
+    modifier: Modifier = Modifier,
+) {
+    val coroutineScope = rememberCoroutineScope()
+    Box(modifier = modifier) {
+        if (state.canScrollBackward) {
+            Surface(
+                modifier = Modifier
+                    .align(Alignment.CenterStart)
+                    .padding(start = 10.dp)
+                    .size(40.dp),
+                shape = CircleShape,
+                color = Color(0xCC161616),
+                contentColor = Color.White,
+                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.16f)),
+                onClick = {
+                    coroutineScope.launch {
+                        val target = (state.firstVisibleItemIndex - 3).coerceAtLeast(0)
+                        state.animateScrollToItem(target)
                     }
+                },
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
+                        contentDescription = "Scroll left",
+                        modifier = Modifier.size(22.dp),
+                    )
+                }
+            }
+        }
+
+        if (state.canScrollForward && totalItems > 1) {
+            Surface(
+                modifier = Modifier
+                    .align(Alignment.CenterEnd)
+                    .padding(end = 10.dp)
+                    .size(40.dp),
+                shape = CircleShape,
+                color = Color(0xCC161616),
+                contentColor = Color.White,
+                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.16f)),
+                onClick = {
+                    coroutineScope.launch {
+                        val target = (state.firstVisibleItemIndex + 3).coerceAtMost((totalItems - 1).coerceAtLeast(0))
+                        state.animateScrollToItem(target)
+                    }
+                },
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                        contentDescription = "Scroll right",
+                        modifier = Modifier.size(22.dp),
+                    )
                 }
             }
         }
@@ -163,13 +270,31 @@ fun NuvioPosterCard(
 ) {
     val posterCardStyle = rememberPosterCardStyleUiState()
     val tokens = MaterialTheme.nuvio
-    val cardWidth = shape.cardWidth(basePosterWidthDp = posterCardStyle.widthDp)
+    val effectiveWidthDp = maxOf(posterCardStyle.widthDp, LocalDesktopPosterMinWidthDp.current)
+    val cardWidth = shape.cardWidth(basePosterWidthDp = effectiveWidthDp)
     val cardShape = RoundedCornerShape(posterCardStyle.cornerRadiusDp.dp)
     val catalogLogoOverlaySize = catalogLogoOverlaySize(
-        basePosterWidthDp = posterCardStyle.widthDp,
+        basePosterWidthDp = effectiveWidthDp,
         shape = shape,
     )
     val shouldShowTitleBelow = showTitleBelow && !posterCardStyle.hideLabelsEnabled
+    val cardInteraction = remember { MutableInteractionSource() }
+    val isHovered by cardInteraction.collectIsHoveredAsState()
+    var imageLoaded by remember(imageUrl) { mutableStateOf(imageUrl == null) }
+    val popInAlpha by animateFloatAsState(
+        targetValue = if (imageLoaded) 1f else 0.15f,
+        animationSpec = tween(220),
+        label = "posterPopInAlpha",
+    )
+    val popInScale by animateFloatAsState(
+        targetValue = when {
+            isHovered -> 1.035f
+            imageLoaded -> 1f
+            else -> 0.96f
+        },
+        animationSpec = tween(180),
+        label = "posterPopInScale",
+    )
 
     Column(
         modifier = modifier.width(cardWidth),
@@ -179,8 +304,19 @@ fun NuvioPosterCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(shape.aspectRatio)
+                .graphicsLayer {
+                    alpha = popInAlpha
+                    scaleX = popInScale
+                    scaleY = popInScale
+                }
+                .hoverable(interactionSource = cardInteraction)
                 .clip(cardShape)
                 .background(tokens.colors.surface)
+                .border(
+                    width = 1.dp,
+                    color = Color.White.copy(alpha = if (isHovered) 0.34f else 0.09f),
+                    shape = cardShape,
+                )
                 .nuvioCardDepth(
                     shape = cardShape,
                     surface = NuvioCardDepthSurface.Posters,
@@ -199,6 +335,11 @@ fun NuvioPosterCard(
                     contentDescription = title,
                     modifier = Modifier.matchParentSize(),
                     contentScale = ContentScale.Crop,
+                    onState = { state ->
+                        if (state is AsyncImagePainter.State.Success || state is AsyncImagePainter.State.Error) {
+                            imageLoaded = true
+                        }
+                    },
                 )
             } else {
                 Text(

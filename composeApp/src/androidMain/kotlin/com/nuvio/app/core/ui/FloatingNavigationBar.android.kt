@@ -36,6 +36,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.core.ui.glass.GlassBarSurface
 import com.nuvio.app.core.ui.jelly.JellyMotion
 import com.nuvio.app.core.ui.jelly.JellyTabRow
@@ -68,8 +69,10 @@ internal actual fun FloatingNavigationBar(
         label = "nav_glow_strength",
     )
     val tokens = MaterialTheme.nuvio
-    val accentColor = tokens.colors.accent
-    val selectedSurface = Color.White.copy(alpha = 0.16f)
+    val customNavIconHex by com.nuvio.app.features.settings.ThemeSettingsRepository.customNavIconColorHex
+        .collectAsStateWithLifecycle()
+    val accentColor = customNavIconHex?.let { Color(it) } ?: tokens.colors.accent
+    val selectedSurface = accentColor.copy(alpha = NuvioTokens.Opacity.selected)
     val labelFraction by animateFloatAsState(
         targetValue = scrollState?.labelVisibility ?: 1f,
         animationSpec = tween(NuvioTokens.Motion.sheetEnterMillis, easing = NuvioTokens.Motion.standard),

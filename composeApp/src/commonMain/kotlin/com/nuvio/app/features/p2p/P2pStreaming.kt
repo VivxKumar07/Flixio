@@ -10,7 +10,7 @@ data class P2pSettingsUiState(
     val enableUpload: Boolean = true,
     val hideTorrentStats: Boolean = false,
     val torrentProfile: P2pTorrentProfile = P2pTorrentProfile.BALANCED,
-    val cacheSize: P2pCacheSize = P2pCacheSize.GB_2,
+    val cacheSize: P2pCacheSize = P2pCacheSize.MB_512,
 )
 
 enum class P2pTorrentProfile {
@@ -21,6 +21,7 @@ enum class P2pTorrentProfile {
 
 enum class P2pCacheSize(val bytes: Long) {
     NONE(0L),
+    MB_512(512L * 1024L * 1024L),
     GB_2(2L * 1024L * 1024L * 1024L),
     GB_5(5L * 1024L * 1024L * 1024L),
     GB_10(10L * 1024L * 1024L * 1024L),
@@ -51,7 +52,7 @@ object P2pSettingsRepository {
     private var enableUpload = true
     private var hideTorrentStats = false
     private var torrentProfile = P2pTorrentProfile.BALANCED
-    private var cacheSize = P2pCacheSize.GB_2
+    private var cacheSize = P2pCacheSize.MB_512
 
     fun ensureLoaded() {
         if (hasLoaded) return
@@ -68,7 +69,7 @@ object P2pSettingsRepository {
         enableUpload = true
         hideTorrentStats = false
         torrentProfile = P2pTorrentProfile.BALANCED
-        cacheSize = P2pCacheSize.GB_2
+        cacheSize = P2pCacheSize.MB_512
         publish()
     }
 
@@ -122,7 +123,7 @@ object P2pSettingsRepository {
             ?: P2pTorrentProfile.BALANCED
         cacheSize = P2pSettingsStorage.loadCacheSize()
             ?.let { stored -> P2pCacheSize.entries.firstOrNull { it.name == stored } }
-            ?: P2pCacheSize.GB_2
+            ?: P2pCacheSize.MB_512
         publish()
     }
 

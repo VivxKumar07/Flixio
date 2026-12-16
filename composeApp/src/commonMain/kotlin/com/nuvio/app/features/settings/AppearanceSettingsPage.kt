@@ -65,6 +65,7 @@ import org.jetbrains.compose.resources.stringResource
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.rememberModalBottomSheetState
 
+@OptIn(ExperimentalMaterial3Api::class)
 internal fun LazyListScope.appearanceSettingsContent(
     isTablet: Boolean,
     selectedTheme: AppTheme,
@@ -106,6 +107,10 @@ internal fun LazyListScope.appearanceSettingsContent(
         var showLanguageSheet by remember { mutableStateOf(false) }
         var showNavBarStyleSheet by remember { mutableStateOf(false) }
         var showAppIconPicker by remember { mutableStateOf(false) }
+        var showCustomBackgroundDialog by remember { mutableStateOf(false) }
+        var showNavIconColorDialog by remember { mutableStateOf(false) }
+        val customBackgroundUri by ThemeSettingsRepository.customBackgroundUri.collectAsStateWithLifecycle()
+        val customNavIconColorHex by ThemeSettingsRepository.customNavIconColorHex.collectAsStateWithLifecycle()
         val navBarStyleAvailable = !isIos
         val glowEnabled by ThemeSettingsRepository.navBarGlowEnabled.collectAsStateWithLifecycle()
         val effectiveNavBarStyle = if (isTablet) NavBarStyle.COMPACT else selectedNavBarStyle
@@ -128,6 +133,17 @@ internal fun LazyListScope.appearanceSettingsContent(
                     checked = ambientWallpaperEnabled,
                     isTablet = isTablet,
                     onCheckedChange = { ThemeSettingsRepository.setAmbientWallpaper(it) },
+                )
+                SettingsGroupDivider(isTablet = isTablet)
+                SettingsNavigationRow(
+                    title = "Custom App Background",
+                    description = if (customBackgroundUri.isNullOrBlank()) {
+                        "Set a custom image or GIF URL as app backdrop."
+                    } else {
+                        "Custom background active"
+                    },
+                    isTablet = isTablet,
+                    onClick = { showCustomBackgroundDialog = true },
                 )
                 if (liquidGlassNativeTabBarSupported) {
                     SettingsGroupDivider(isTablet = isTablet)
@@ -180,6 +196,13 @@ internal fun LazyListScope.appearanceSettingsContent(
                         isTablet = isTablet,
                         onClick = { showNavBarStyleSheet = true },
                     )
+                    SettingsGroupDivider(isTablet = isTablet)
+                    SettingsNavigationRow(
+                        title = "Navigation Icon Color",
+                        description = if (customNavIconColorHex == null) "Theme Accent (Default)" else "Custom color",
+                        isTablet = isTablet,
+                        onClick = { showNavIconColorDialog = true },
+                    )
                 }
             }
         }
@@ -216,6 +239,102 @@ internal fun LazyListScope.appearanceSettingsContent(
                 onGlowChanged = ThemeSettingsRepository::setNavBarGlowEnabled,
                 onDismiss = { showNavBarStyleSheet = false },
             )
+        }
+
+        if (showCustomBackgroundDialog) {
+            var draftUri by remember(customBackgroundUri) { mutableStateOf(customBackgroundUri.orEmpty()) }
+            val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+            val sheetScope = rememberCoroutineScope()
+            val dismissSheet: () -> Unit = {
+                sheetScope.launch { dismissNuvioBottomSheet(sheetState) { showCustomBackgroundDialog = false } }
+            }
+            NuvioModalBottomSheet(onDismissRequest = dismissSheet, sheetState = sheetState) {
+                androidx.compose.foundation.layout.Column(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
+                ) {
+                    Text(
+                        text = "Custom App Background",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Text(
+                        text = "Paste an image or GIF URL/URI to use as the app backdrop.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 6.dp, bottom = 14.dp),
+                    )
+                    androidx.compose.material3.OutlinedTextField(
+                        value = draftUri,
+                        onValueChange = { draftUri = it },
+                        singleLine = true,
+                        placeholder = { Text("https://... or file://...") },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    androidx.compose.foundation.layout.Row(
+                        modifier = Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 12.dp),
+                        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp),
+                    ) {
+                        androidx.compose.material3.OutlinedButton(
+                            onClick = {
+                                ThemeSettingsRepository.setCustomBackgroundUri(null)
+                                dismissSheet()
+                            },
+                            modifier = Modifier.weight(1f),
+                        ) { Text("Clear") }
+                        com.nuvio.app.core.ui.NuvioPrimaryButton(
+                            text = "Save",
+                            onClick = {
+                                ThemeSettingsRepository.setCustomBackgroundUri(draftUri)
+                                dismissSheet()
+                            },
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+            }
+        }
+
+        if (showNavIconColorDialog) {
+            val presets = listOf<Pair<String, Long?>>(
+                "Theme Accent (Default)" to null,
+                "Pure White" to 0xFFFFFFFFL,
+                "Electric Cyan" to 0xFF00E5FFL,
+                "Violet Glow" to 0xFFA855F7L,
+                "Emerald" to 0xFF10B981L,
+                "Amber Gold" to 0xFFF59E0BL,
+                "Rose" to 0xFFF43F5EL,
+            )
+            val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+            val sheetScope = rememberCoroutineScope()
+            val dismissSheet: () -> Unit = {
+                sheetScope.launch { dismissNuvioBottomSheet(sheetState) { showNavIconColorDialog = false } }
+            }
+            NuvioModalBottomSheet(onDismissRequest = dismissSheet, sheetState = sheetState) {
+                androidx.compose.foundation.layout.Column(
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
+                ) {
+                    Text(
+                        text = "Navigation Icon Color",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
+                    )
+                    presets.forEach { (label, hex) ->
+                        NuvioBottomSheetActionRow(
+                            title = label,
+                            onClick = {
+                                ThemeSettingsRepository.setCustomNavIconColorHex(hex)
+                                dismissSheet()
+                            },
+                            trailingContent = {
+                                if (customNavIconColorHex == hex) {
+                                    Icon(Icons.Default.Check, null, tint = MaterialTheme.colorScheme.primary)
+                                }
+                            },
+                        )
+                    }
+                }
+            }
         }
     }
 

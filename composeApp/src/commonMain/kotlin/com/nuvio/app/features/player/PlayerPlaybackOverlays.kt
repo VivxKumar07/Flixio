@@ -12,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.nuvio.app.features.p2p.P2pLoadingStatus
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.features.player.skip.NextEpisodeCard
 import com.nuvio.app.features.player.skip.NextEpisodeInfo
 import com.nuvio.app.features.player.skip.SkipIntroButton
@@ -113,7 +114,9 @@ internal fun BoxScope.PlayerPlaybackOverlays(
         horizontalPadding = metrics.horizontalPadding,
     )
 
-    if (!playerControlsLocked) {
+    val hideSkipButtons = com.nuvio.app.features.settings.FlixioSpecialsSettingsRepository.settings
+        .collectAsStateWithLifecycle().value.hideSkipButtons
+    if (!playerControlsLocked && !hideSkipButtons) {
         SkipIntroButton(
             interval = if (!initialLoadCompleted || pausedOverlayVisible) null else activeSkipInterval,
             skipsToPostCredits = skipsToPostCredits,

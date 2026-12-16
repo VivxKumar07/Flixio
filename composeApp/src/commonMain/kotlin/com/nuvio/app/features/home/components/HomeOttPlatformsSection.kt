@@ -6,6 +6,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -17,6 +18,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import com.nuvio.app.core.ui.DesktopRowScrollArrows
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -156,40 +159,43 @@ fun HomeOttPlatformsSection(
             Text(
                 text = "OTT Platforms",
                 fontFamily = ClashDisplayFontFamily,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.Medium,
                 fontSize = 20.sp,
                 color = MaterialTheme.colorScheme.onBackground,
             )
-            Spacer(modifier = Modifier.width(8.dp))
-            Box(
-                modifier = Modifier
-                    .clip(CircleShape)
-                    .background(MaterialTheme.nuvio.colors.accent.copy(alpha = 0.18f))
-                    .padding(horizontal = 8.dp, vertical = 2.dp),
-            ) {
-                Text(
-                    text = "Streaming",
-                    fontFamily = ManropeFontFamily,
-                    fontWeight = FontWeight.Medium,
-                    fontSize = 11.sp,
-                    color = MaterialTheme.nuvio.colors.accent,
-                )
-            }
         }
 
         Spacer(modifier = Modifier.height(10.dp))
 
-        LazyRow(
-            contentPadding = PaddingValues(horizontal = sectionPadding),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            items(
-                items = OTT_PLATFORMS,
-                key = { it.id },
-            ) { platform ->
-                OttPlatformTile(
-                    platform = platform,
-                    onClick = { onPlatformClick(platform.name, platform.watchProviderId) },
+        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+            val isWideDesktop = maxWidth >= 840.dp
+            val rowState = rememberLazyListState()
+            val tileWidth = if (maxWidth >= 1400.dp) 186.dp else if (isWideDesktop) 166.dp else 136.dp
+            val tileHeight = if (maxWidth >= 1400.dp) 96.dp else if (isWideDesktop) 86.dp else 74.dp
+
+            LazyRow(
+                state = rowState,
+                contentPadding = PaddingValues(horizontal = sectionPadding),
+                horizontalArrangement = Arrangement.spacedBy(if (isWideDesktop) 14.dp else 10.dp),
+            ) {
+                items(
+                    items = OTT_PLATFORMS,
+                    key = { it.id },
+                ) { platform ->
+                    OttPlatformTile(
+                        platform = platform,
+                        tileWidth = tileWidth,
+                        tileHeight = tileHeight,
+                        onClick = { onPlatformClick(platform.name, platform.watchProviderId) },
+                    )
+                }
+            }
+
+            if (isWideDesktop) {
+                DesktopRowScrollArrows(
+                    state = rowState,
+                    totalItems = OTT_PLATFORMS.size,
+                    modifier = Modifier.matchParentSize(),
                 )
             }
         }
@@ -199,21 +205,21 @@ fun HomeOttPlatformsSection(
 @Composable
 private fun OttPlatformTile(
     platform: OttPlatform,
+    tileWidth: Dp = 136.dp,
+    tileHeight: Dp = 74.dp,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val shape = RoundedCornerShape(14.dp)
     Box(
         modifier = modifier
-            .width(136.dp)
-            .height(74.dp)
+            .width(tileWidth)
+            .height(tileHeight)
             .clip(shape)
-            .background(
-                brush = Brush.verticalGradient(platform.gradientColors),
-            )
+            .background(Color(0xFF14161D))
             .border(
-                width = 1.dp,
-                color = platform.brandColor.copy(alpha = 0.28f),
+                width = 0.75.dp,
+                color = Color.White.copy(alpha = 0.08f),
                 shape = shape,
             )
             .clickable(onClick = onClick)

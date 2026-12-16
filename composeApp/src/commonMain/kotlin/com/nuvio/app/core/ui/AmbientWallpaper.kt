@@ -42,48 +42,43 @@ fun FlixioAmbientWallpaper(
 ) {
     val flixioSettings by com.nuvio.app.features.settings.FlixioSpecialsSettingsRepository.settings.collectAsStateWithLifecycle()
     val enabled by ThemeSettingsRepository.ambientWallpaperEnabled.collectAsStateWithLifecycle()
-    if (!enabled || flixioSettings.disableWallpaper) return
-
-    val grayscaleMatrix = remember {
-        androidx.compose.ui.graphics.ColorMatrix().apply { setToSaturation(0f) }
+    val customBackgroundUri by ThemeSettingsRepository.customBackgroundUri.collectAsStateWithLifecycle()
+    if (!customBackgroundUri.isNullOrBlank()) {
+        Box(
+            modifier = modifier
+                .fillMaxSize()
+                .background(Color(0xFF020404)),
+        ) {
+            coil3.compose.AsyncImage(
+                model = customBackgroundUri,
+                contentDescription = null,
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.Crop,
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.55f)),
+            )
+        }
+        return
     }
+    if (!enabled || flixioSettings.disableWallpaper) return
 
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(Color(0xFF020404)),
-    ) {
-        // Desaturate the wave art to luminance grayscale, so it takes 100% of the active theme color
-        Image(
-            painter = painterResource(Res.drawable.flixio_background),
-            contentDescription = null,
-            modifier = Modifier
-                .fillMaxSize()
-                .graphicsLayer { alpha = 0.85f },
-            contentScale = ContentScale.Crop,
-            colorFilter = ColorFilter.colorMatrix(grayscaleMatrix),
-        )
-        // Tint the luminous waves with the exact active theme color
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .drawBehind {
-                    drawRect(
-                        color = accent.copy(alpha = 0.88f),
-                        blendMode = BlendMode.Modulate,
-                    )
-                    drawRect(
-                        brush = Brush.verticalGradient(
-                            colors = listOf(
-                                accent.copy(alpha = 0.25f),
-                                Color.Transparent,
-                                Color.Black.copy(alpha = 0.65f),
-                            ),
-                        ),
-                    )
-                },
-        )
-    }
+            .background(Color(0xFF090A0D))
+            .drawBehind {
+                drawRect(
+                    brush = Brush.verticalGradient(
+                        0.0f to accent.copy(alpha = 0.055f),
+                        0.38f to Color.Transparent,
+                        1.0f to Color.Black.copy(alpha = 0.32f),
+                    ),
+                )
+            },
+    )
 }
 
 /**
@@ -94,7 +89,6 @@ fun Modifier.flixioDepthShadow(
     shape: Shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
 ): Modifier = this
     .shadow(elevation = elevation, shape = shape, ambientColor = Color.Black, spotColor = Color.Black)
-    .background(Color.White.copy(alpha = 0.02f))
 
 /**
  * Text depth shadow used for subtitles floating over the wallpaper.

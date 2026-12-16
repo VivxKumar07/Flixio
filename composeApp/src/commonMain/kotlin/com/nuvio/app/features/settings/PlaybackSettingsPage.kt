@@ -160,6 +160,7 @@ private fun p2pProfileLabel(profile: P2pTorrentProfile): String = when (profile)
 @Composable
 private fun p2pCacheSizeLabel(size: P2pCacheSize): String = when (size) {
     P2pCacheSize.NONE -> stringResource(Res.string.settings_p2p_cache_none)
+    P2pCacheSize.MB_512 -> "512 MB"
     P2pCacheSize.GB_2 -> stringResource(Res.string.settings_p2p_cache_2_gb)
     P2pCacheSize.GB_5 -> stringResource(Res.string.settings_p2p_cache_5_gb)
     P2pCacheSize.GB_10 -> stringResource(Res.string.settings_p2p_cache_10_gb)
@@ -571,8 +572,47 @@ private fun PlaybackSettingsSection(
             isTablet = isTablet,
         ) {
             val subtitleRenderingEnabled = !autoPlayPlayerSettings.externalPlayerEnabled
+            val subtitleStyle = autoPlayPlayerSettings.subtitleStyle
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 10.dp)
+                    .alpha(if (subtitleRenderingEnabled) 1f else 0.5f),
+                shape = RoundedCornerShape(14.dp),
+                color = Color(0xFF0E1118),
+                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.08f)),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 76.dp)
+                        .padding(horizontal = 14.dp, vertical = 14.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(6.dp),
+                        color = subtitleStyle.backgroundColor,
+                    ) {
+                        Text(
+                            text = when (subtitleStyle.textCase) {
+                                com.nuvio.app.features.player.SubtitleTextCase.UPPERCASE -> "Subtitle preview: The quick brown fox."
+                                    .uppercase()
+                                com.nuvio.app.features.player.SubtitleTextCase.LOWERCASE -> "Subtitle preview: The quick brown fox."
+                                    .lowercase()
+                                com.nuvio.app.features.player.SubtitleTextCase.NORMAL -> "Subtitle preview: The quick brown fox."
+                            },
+                            color = subtitleStyle.textColor,
+                            fontWeight = if (subtitleStyle.bold) FontWeight.Bold else FontWeight.Normal,
+                            fontSize = androidx.compose.ui.unit.TextUnit(
+                                subtitleStyle.fontSizeSp.coerceIn(12, 32).toFloat(),
+                                androidx.compose.ui.unit.TextUnitType.Sp,
+                            ),
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                        )
+                    }
+                }
+            }
             SettingsGroup(isTablet = isTablet) {
-                val subtitleStyle = autoPlayPlayerSettings.subtitleStyle
                 SettingsSliderRow(
                     title = stringResource(Res.string.settings_playback_subtitle_size),
                     value = subtitleStyle.fontSizeSp,
@@ -661,6 +701,32 @@ private fun PlaybackSettingsSection(
                         enabled = subtitleRenderingEnabled,
                         isTablet = isTablet,
                         onClick = { showSubtitleOutlineColorDialog = true },
+                    )
+                    SettingsGroupDivider(isTablet = isTablet)
+                    SettingsSliderRow(
+                        title = "Subtitle outline width",
+                        value = subtitleStyle.outlineWidth.coerceIn(1, 6),
+                        valueText = "${subtitleStyle.outlineWidth.coerceIn(1, 6)} px",
+                        valueRange = 1..6,
+                        step = 1,
+                        isTablet = isTablet,
+                        enabled = subtitleRenderingEnabled,
+                        onValueChange = { value ->
+                            PlayerSettingsRepository.setSubtitleStyle(subtitleStyle.copy(outlineWidth = value))
+                        },
+                    )
+                    SettingsGroupDivider(isTablet = isTablet)
+                    SettingsSliderRow(
+                        title = "Outline Width",
+                        value = subtitleStyle.outlineWidth.coerceIn(1, 6),
+                        valueText = "${subtitleStyle.outlineWidth.coerceIn(1, 6)}px",
+                        valueRange = 1..6,
+                        step = 1,
+                        isTablet = isTablet,
+                        enabled = subtitleRenderingEnabled,
+                        onValueChange = { value ->
+                            PlayerSettingsRepository.setSubtitleStyle(subtitleStyle.copy(outlineWidth = value))
+                        },
                     )
                 }
                 val showLibassSettings = !isIos && androidPlaybackEngine != AndroidPlaybackEngine.Libmpv

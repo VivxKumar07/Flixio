@@ -1,6 +1,8 @@
 package com.nuvio.app.features.auth
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
@@ -96,6 +98,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.core.auth.AuthRepository
+import com.nuvio.app.core.network.NetworkStatusRepository
 import com.nuvio.app.core.auth.DeviceLinkAuthRepository
 import com.nuvio.app.core.auth.DeviceLinkAuthState
 import com.nuvio.app.core.build.AppFeaturePolicy
@@ -203,6 +206,7 @@ fun AuthScreen(
     val authError by AuthRepository.error.collectAsStateWithLifecycle()
     val deviceLinkAuthState by DeviceLinkAuthRepository.state.collectAsStateWithLifecycle()
     val serverConnectionState by ServerConnectionController.state.collectAsStateWithLifecycle()
+    val networkStatus by NetworkStatusRepository.uiState.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val focusManager = LocalFocusManager.current
     var showWelcomeScreen by rememberSaveable { mutableStateOf(true) }
@@ -218,6 +222,10 @@ fun AuthScreen(
 
     fun submitAuth() {
         if (isLoading) return
+        if (networkStatus.isOfflineLike) {
+            AuthRepository.setError("No internet connection. Please check your network and try again.")
+            return
+        }
         if (email.isBlank()) {
             AuthRepository.setError("Please enter your email address.")
             return
@@ -248,6 +256,10 @@ fun AuthScreen(
 
     fun startDeviceLink() {
         if (isLoading) return
+        if (networkStatus.isOfflineLike) {
+            AuthRepository.setError("No internet connection. Please check your network and try again.")
+            return
+        }
         focusManager.clearFocus(force = true)
         AuthRepository.clearError()
         DeviceLinkAuthRepository.start()
@@ -255,6 +267,10 @@ fun AuthScreen(
 
     fun signInWithGoogle() {
         if (isLoading) return
+        if (networkStatus.isOfflineLike) {
+            AuthRepository.setError("No internet connection. Please check your network and try again.")
+            return
+        }
         focusManager.clearFocus(force = true)
         DeviceLinkAuthRepository.cancel()
         AuthRepository.clearError()
@@ -496,6 +512,15 @@ private fun FlixioGetStartedScreen(
 ) {
     // Curated high-resolution posters: stable from first frame without abrupt post-launch swapping
     val posters = DEFAULT_GET_STARTED_POSTERS
+    var gridVisible by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        gridVisible = true
+    }
+    val gridAlpha by animateFloatAsState(
+        targetValue = if (gridVisible) 1f else 0f,
+        animationSpec = tween(350),
+        label = "gridAlpha",
+    )
 
     Box(
         modifier = Modifier.fillMaxSize(),
@@ -511,6 +536,7 @@ private fun FlixioGetStartedScreen(
                     scaleY = 1.25f
                     translationY = -40f
                     translationX = -10f
+                    alpha = gridAlpha
                 },
         ) {
             Row(
@@ -713,7 +739,7 @@ private fun FlixioGetStartedScreen(
  * Poster image URLs point directly at the TMDB image host — the worker proxy only
  * serves API endpoints and returns JSON errors for image paths.
  */
-private const val TMDB_POSTER_BASE = "https://image.tmdb.org/t/p/w500"
+private const val TMDB_POSTER_BASE = "https://image.tmdb.org/t/p/w185"
 
 private fun tmdbPosterUrl(posterPath: String): String = TMDB_POSTER_BASE + posterPath
 
@@ -741,9 +767,15 @@ private fun GetStartedPosterCard(
     val imageRequest = remember(platformContext, posterUrl) {
         ImageRequest.Builder(platformContext)
             .data(posterUrl)
-            .crossfade(true)
+            .crossfade(250)
             .build()
     }
+    var isLoaded by remember { mutableStateOf(false) }
+    val contentAlpha by animateFloatAsState(
+        targetValue = if (isLoaded) 1f else 0.4f,
+        animationSpec = tween(300),
+        label = "posterAlpha",
+    )
 
     Box(
         modifier = Modifier
@@ -757,7 +789,10 @@ private fun GetStartedPosterCard(
             model = imageRequest,
             contentDescription = null,
             contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer { alpha = contentAlpha },
+            onSuccess = { isLoaded = true },
         )
 
         // Subtle gradient overlay for depth and aesthetic consistency

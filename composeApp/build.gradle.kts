@@ -576,7 +576,10 @@ kotlin {
                 implementation(libs.ksoup)
                 implementation(libs.sentry.jvm)
                 implementation(libs.jna)
-                implementation(files("libs/nuvio-engine-jvm-0.1.4.jar"))
+                val nuvioEngineJvmJar = file("libs/nuvio-engine-jvm-0.1.4.jar")
+                if (nuvioEngineJvmJar.exists()) {
+                    implementation(files(nuvioEngineJvmJar))
+                }
             }
         }
         androidMain {
@@ -719,7 +722,7 @@ compose.desktop {
                 "jdk.unsupported",
             )
             windows {
-                iconFile.set(project.file("src/desktopMain/resources/icons/nuvio-app-icon-transparent.ico"))
+                iconFile.set(project.file("src/desktopMain/resources/icons/flixio-app-icon.ico"))
                 upgradeUuid = "395990ee-9b8a-3548-922c-e7a23a495b8d"
                 shortcut = true
                 menu = true

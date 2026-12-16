@@ -6,6 +6,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -19,6 +20,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import com.nuvio.app.core.ui.DesktopRowScrollArrows
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Star
@@ -95,20 +98,35 @@ fun HomeTop10TrendingRow(
             }
         }
 
-        // Horizontal Row - All standard uniform cards, no on-card text
-        LazyRow(
-            modifier = Modifier.fillMaxWidth(),
-            contentPadding = PaddingValues(horizontal = sectionPadding),
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            itemsIndexed(
-                items = top10List,
-                key = { _, item -> "top10_${item.stableKey()}" },
-            ) { index, item ->
-                Top10StandardPosterCard(
-                    item = item,
-                    rank = index + 1,
-                    onClick = { onItemClick?.invoke(item) },
+        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+            val isWideDesktop = maxWidth >= 840.dp
+            val rowState = rememberLazyListState()
+            val cardWidth = if (maxWidth >= 1400.dp) 186.dp else if (isWideDesktop) 166.dp else 136.dp
+
+            LazyRow(
+                state = rowState,
+                modifier = Modifier.fillMaxWidth(),
+                contentPadding = PaddingValues(horizontal = sectionPadding),
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                itemsIndexed(
+                    items = top10List,
+                    key = { _, item -> "top10_${item.stableKey()}" },
+                ) { index, item ->
+                    Top10StandardPosterCard(
+                        item = item,
+                        rank = index + 1,
+                        cardWidth = cardWidth,
+                        onClick = { onItemClick?.invoke(item) },
+                    )
+                }
+            }
+
+            if (isWideDesktop) {
+                DesktopRowScrollArrows(
+                    state = rowState,
+                    totalItems = top10List.size,
+                    modifier = Modifier.matchParentSize(),
                 )
             }
         }
@@ -264,13 +282,14 @@ private fun Top10FeaturedCard(
 private fun Top10StandardPosterCard(
     item: MetaPreview,
     rank: Int,
+    cardWidth: Dp = 136.dp,
     onClick: () -> Unit,
 ) {
     val cardShape = RoundedCornerShape(14.dp)
 
     Column(
         modifier = Modifier
-            .width(136.dp)
+            .width(cardWidth)
             .clickable(onClick = onClick),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {

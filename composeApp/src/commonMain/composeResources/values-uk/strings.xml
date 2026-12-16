@@ -1,0 +1,8 @@
+<resources>
+    <string name="app_name">Flixio</string>
+    <string name="compose_nav_home">Головна</string>
+    <string name="compose_nav_search">Пошук</string>
+    <string name="compose_nav_library">Бібліотека</string>
+    <string name="compose_nav_profile">Профіль</string>
+    <string name="compose_settings_title">Налаштування</string>
+</resources>

@@ -32,6 +32,8 @@ data class AddonSubtitle(
     val display: String,
     val addonName: String? = null,
     val isSelected: Boolean = false,
+    val label: String? = null,
+    val title: String? = null,
 )
 
 const val SUBTITLE_DELAY_MIN_MS = -60_000
@@ -40,7 +42,7 @@ const val SUBTITLE_DELAY_STEP_MS = 100
 const val SUBTITLE_AUTO_SYNC_REACTION_COMPENSATION_MS = 300L
 
 internal val subtitleFontSizeRangeSp: IntRange
-    get() = if (isIos) 6..40 else 12..40
+    get() = if (isIos) 6..60 else 12..60
 
 enum class SubtitleFontPreference(val label: String) {
     DEFAULT("Default"),

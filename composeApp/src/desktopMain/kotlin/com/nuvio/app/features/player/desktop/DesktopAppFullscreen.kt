@@ -194,6 +194,10 @@ internal class DesktopAppFullscreenController {
         val wasMaximized = (window as? Frame)?.extendedState == Frame.MAXIMIZED_BOTH ||
             windowState.placement == WindowPlacement.Maximized
 
+        if (!NativePlayerBridge.isAvailable) {
+            windowState.placement = WindowPlacement.Fullscreen
+            return
+        }
         val hwnd = AwtNativeViewResolver.resolveNativeViewPointer(window)
         NativePlayerBridge.setWindowBorderlessFullscreen(
             windowHwnd = hwnd,
@@ -213,6 +217,10 @@ internal class DesktopAppFullscreenController {
     }
 
     private fun exitWindowsFullscreen(window: Window, windowState: WindowState? = null) {
+        if (!NativePlayerBridge.isAvailable) {
+            windowState?.placement = WindowPlacement.Floating
+            return
+        }
         val fullscreenState = windowsFullscreenState?.takeIf { it.window === window } ?: return
         NativePlayerBridge.setWindowBorderlessFullscreen(
             windowHwnd = fullscreenState.windowHwnd,

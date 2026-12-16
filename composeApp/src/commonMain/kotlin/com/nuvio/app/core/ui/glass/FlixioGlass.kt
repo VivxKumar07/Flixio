@@ -63,11 +63,11 @@ object FlixioGlassDefaults {
 
     @Composable
     fun glassFill(elevated: Boolean = false, hasHaze: Boolean = false): Color {
-        val baseDark = if (elevated) Color(0xFF141722) else Color(0xFF0C0F17)
+        val baseDark = if (elevated) Color(0xFF14161D) else Color(0xFF0E1016)
         return if (hasHaze) {
-            baseDark.copy(alpha = if (elevated) 0.68f else 0.58f)
+            baseDark.copy(alpha = if (elevated) 0.72f else 0.62f)
         } else {
-            baseDark.copy(alpha = if (elevated) 0.90f else 0.82f)
+            baseDark.copy(alpha = if (elevated) 0.92f else 0.86f)
         }
     }
 
@@ -76,8 +76,8 @@ object FlixioGlassDefaults {
         val accent = MaterialTheme.nuvio.colors.accent
         return Brush.verticalGradient(
             colors = listOf(
-                Color.White.copy(alpha = 0.18f),
-                if (accentTint) accent.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.05f),
+                Color.White.copy(alpha = 0.10f),
+                if (accentTint) accent.copy(alpha = 0.09f) else Color.White.copy(alpha = 0.04f),
             ),
         )
     }

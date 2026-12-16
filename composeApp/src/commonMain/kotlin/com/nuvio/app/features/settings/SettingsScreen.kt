@@ -1,4 +1,5 @@
 package com.nuvio.app.features.settings
+import com.nuvio.app.features.mediaservers.mediaServersSettingsContent
 import com.nuvio.app.features.telegram.TelegramRepository
 
 import com.nuvio.app.core.build.AppFeaturePolicy
@@ -850,6 +851,7 @@ private fun MobileSettingsScreen(
                     onTmdbClick = { onPageChange(SettingsPage.TmdbEnrichment) },
                     onMdbListClick = { onPageChange(SettingsPage.MdbListRatings) },
                     onDebridClick = { onPageChange(SettingsPage.Debrid) },
+                    onMediaServersClick = { onPageChange(SettingsPage.MediaServers) },
                 )
                 SettingsPage.Telegram -> telegramSettingsContent(
                     isTablet = false,
@@ -865,6 +867,9 @@ private fun MobileSettingsScreen(
                 SettingsPage.Debrid -> debridSettingsContent(
                     isTablet = false,
                     settings = debridSettings,
+                )
+                SettingsPage.MediaServers -> mediaServersSettingsContent(
+                    isTablet = false,
                 )
                 SettingsPage.TraktAuthentication -> trackingSettingsContent(
                     isTablet = false,
@@ -1289,6 +1294,7 @@ private fun TabletSettingsScreen(
                         onTmdbClick = { onPageChange(SettingsPage.TmdbEnrichment) },
                         onMdbListClick = { onPageChange(SettingsPage.MdbListRatings) },
                         onDebridClick = { onPageChange(SettingsPage.Debrid) },
+                        onMediaServersClick = { onPageChange(SettingsPage.MediaServers) },
                     )
                     SettingsPage.Telegram -> telegramSettingsContent(
                         isTablet = true,
@@ -1304,6 +1310,9 @@ private fun TabletSettingsScreen(
                     SettingsPage.Debrid -> debridSettingsContent(
                         isTablet = true,
                         settings = debridSettings,
+                    )
+                    SettingsPage.MediaServers -> mediaServersSettingsContent(
+                        isTablet = true,
                     )
                     SettingsPage.TraktAuthentication -> trackingSettingsContent(
                         isTablet = true,

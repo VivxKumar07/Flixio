@@ -70,6 +70,39 @@ actual object ThemeSettingsStorage {
         NSUserDefaults.standardUserDefaults.setBool(enabled, forKey = ProfileScopedKey.of(ambientWallpaperEnabledKey))
     }
 
+    actual fun loadCustomBackgroundUri(): String? =
+        NSUserDefaults.standardUserDefaults.stringForKey(ProfileScopedKey.of("custom_background_uri"))
+
+    actual fun saveCustomBackgroundUri(uri: String?) {
+        val key = ProfileScopedKey.of("custom_background_uri")
+        if (uri.isNullOrBlank()) {
+            NSUserDefaults.standardUserDefaults.removeObjectForKey(key)
+        } else {
+            NSUserDefaults.standardUserDefaults.setObject(uri.trim(), forKey = key)
+        }
+    }
+
+    actual fun loadCustomNavIconColorHex(): Long? {
+        val raw = NSUserDefaults.standardUserDefaults.stringForKey(ProfileScopedKey.of("custom_nav_icon_color_hex"))
+        return raw?.toLongOrNull()
+    }
+
+    actual fun saveCustomNavIconColorHex(hex: Long?) {
+        val key = ProfileScopedKey.of("custom_nav_icon_color_hex")
+        if (hex == null) {
+            NSUserDefaults.standardUserDefaults.removeObjectForKey(key)
+        } else {
+            NSUserDefaults.standardUserDefaults.setObject(hex.toString(), forKey = key)
+        }
+    }
+
+    actual fun loadMediaServersPayload(): String? =
+        NSUserDefaults.standardUserDefaults.stringForKey(ProfileScopedKey.of("media_servers_payload"))
+
+    actual fun saveMediaServersPayload(payload: String) {
+        NSUserDefaults.standardUserDefaults.setObject(payload, forKey = ProfileScopedKey.of("media_servers_payload"))
+    }
+
 
     actual fun loadNavBarGlowEnabled(): Boolean? {
         val defaults = NSUserDefaults.standardUserDefaults

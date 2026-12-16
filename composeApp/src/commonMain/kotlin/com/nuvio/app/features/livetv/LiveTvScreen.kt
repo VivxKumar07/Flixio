@@ -96,6 +96,7 @@ import nuvio.composeapp.generated.resources.live_tv_xtream_settings_description
 import nuvio.composeapp.generated.resources.live_tv_xtream_username_hint
 import org.jetbrains.compose.resources.stringResource
 
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun LiveTvScreen(
     modifier: Modifier = Modifier,
@@ -247,9 +248,64 @@ fun LiveTvScreen(
         }
         Unit
     }
+    var pendingHlsChannel by remember { mutableStateOf<LiveTvChannel?>(null) }
+    var pendingHlsVariants by remember { mutableStateOf<List<LiveTvHlsVariant>>(emptyList()) }
     val playChannel: (LiveTvChannel) -> Unit = { channel ->
         scope.launch {
-            onChannelClick(LiveTvRepository.prepareForPlayback(channel))
+            val prepared = LiveTvRepository.prepareForPlayback(channel)
+            val variants = LiveTvHlsQualityResolver.resolveVariants(prepared)
+            if (variants.size > 1) {
+                pendingHlsChannel = prepared
+                pendingHlsVariants = variants
+            } else {
+                onChannelClick(prepared)
+            }
+        }
+    }
+
+    pendingHlsChannel?.let { hlsChannel ->
+        val sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        val dismissSheet: () -> Unit = {
+            scope.launch {
+                com.nuvio.app.core.ui.dismissNuvioBottomSheet(sheetState) {
+                    pendingHlsChannel = null
+                    pendingHlsVariants = emptyList()
+                }
+            }
+        }
+        com.nuvio.app.core.ui.NuvioModalBottomSheet(
+            onDismissRequest = dismissSheet,
+            sheetState = sheetState,
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
+            ) {
+                Text(
+                    text = "Select HLS Quality",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
+                )
+                com.nuvio.app.core.ui.NuvioBottomSheetActionRow(
+                    title = "Auto (Adaptive)",
+                    onClick = {
+                        pendingHlsChannel = null
+                        pendingHlsVariants = emptyList()
+                        onChannelClick(hlsChannel)
+                    },
+                )
+                pendingHlsVariants.forEach { variant ->
+                    com.nuvio.app.core.ui.NuvioBottomSheetDivider()
+                    com.nuvio.app.core.ui.NuvioBottomSheetActionRow(
+                        title = variant.label,
+                        onClick = {
+                            pendingHlsChannel = null
+                            pendingHlsVariants = emptyList()
+                            onChannelClick(hlsChannel.copy(streamUrl = variant.url))
+                        },
+                    )
+                }
+            }
         }
     }
 

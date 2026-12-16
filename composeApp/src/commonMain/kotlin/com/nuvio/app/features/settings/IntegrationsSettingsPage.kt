@@ -31,6 +31,7 @@ internal fun LazyListScope.integrationsContent(
     onTmdbClick: () -> Unit,
     onMdbListClick: () -> Unit,
     onDebridClick: () -> Unit,
+    onMediaServersClick: () -> Unit = {},
 ) {
     item {
         SettingsSection(
@@ -83,6 +84,13 @@ internal fun LazyListScope.integrationsContent(
                     description = stringResource(Res.string.settings_integrations_debrid_description),
                     isTablet = isTablet,
                     onClick = onDebridClick,
+                )
+                SettingsGroupDivider(isTablet = isTablet)
+                SettingsNavigationRow(
+                    title = "Media Servers (Beta)",
+                    description = "Connect Jellyfin, Emby, Plex, or Silo libraries",
+                    isTablet = isTablet,
+                    onClick = onMediaServersClick,
                 )
             }
         }

@@ -30,6 +30,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import com.nuvio.app.features.player.desktop.DesktopHostOs
 import com.nuvio.app.features.player.desktop.DesktopPlayerPictureInPicture
+import com.nuvio.app.features.player.desktop.JnaMpvPlayerSurface
+import com.nuvio.app.features.player.desktop.NativePlayerBridge
 import com.nuvio.app.features.player.desktop.NativePlayerController
 import com.nuvio.app.features.player.desktop.NativePlayerHost
 import com.nuvio.app.features.player.desktop.desktopFullscreenChanges
@@ -56,9 +58,10 @@ actual fun PlatformPlayerSurface(
     onSnapshot: (PlayerPlaybackSnapshot) -> Unit,
     onError: (String?) -> Unit,
 ) {
-    if (DesktopHostOs.current == DesktopHostOs.MACOS ||
+    if ((DesktopHostOs.current == DesktopHostOs.MACOS ||
         DesktopHostOs.current == DesktopHostOs.WINDOWS ||
-        DesktopHostOs.current == DesktopHostOs.LINUX
+        DesktopHostOs.current == DesktopHostOs.LINUX) &&
+        NativePlayerBridge.isAvailable
     ) {
         NativePlayerSurface(
             sourceUrl = sourceUrl,
@@ -74,6 +77,23 @@ actual fun PlatformPlayerSurface(
             onPlayerControlsEvent = { _, _ -> false },
             onPlayerControlsScrubChange = { false },
             onPlayerControlsScrubFinished = { false },
+            onInitialPositionHandled = onInitialPositionHandled,
+            onControllerReady = onControllerReady,
+            onSnapshot = onSnapshot,
+            onError = onError,
+        )
+        return
+    }
+
+    if (DesktopHostOs.current == DesktopHostOs.WINDOWS) {
+        JnaMpvPlayerSurface(
+            sourceUrl = sourceUrl,
+            sourceHeaders = sourceHeaders,
+            modifier = modifier,
+            playWhenReady = playWhenReady,
+            initialPositionMs = initialPositionMs ?: 0L,
+            initialPositionRequestKey = initialPositionRequestKey,
+            resizeMode = resizeMode,
             onInitialPositionHandled = onInitialPositionHandled,
             onControllerReady = onControllerReady,
             onSnapshot = onSnapshot,

@@ -80,8 +80,38 @@ actual object ThemeSettingsStorage {
     actual fun saveAmbientWallpaperEnabled(enabled: Boolean) {
         preferences
             ?.edit()
-            ?.putBoolean(ambientWallpaperEnabledKey, enabled)
+            ?.putBoolean(ProfileScopedKey.of(ambientWallpaperEnabledKey), enabled)
             ?.apply()
+    }
+
+    actual fun loadCustomBackgroundUri(): String? =
+        preferences?.getString(ProfileScopedKey.of("custom_background_uri"), null)
+
+    actual fun saveCustomBackgroundUri(uri: String?) {
+        preferences?.edit()?.apply {
+            val key = ProfileScopedKey.of("custom_background_uri")
+            if (uri.isNullOrBlank()) remove(key) else putString(key, uri.trim())
+        }?.apply()
+    }
+
+    actual fun loadCustomNavIconColorHex(): Long? =
+        preferences?.let { prefs ->
+            val key = ProfileScopedKey.of("custom_nav_icon_color_hex")
+            if (prefs.contains(key)) prefs.getLong(key, 0L) else null
+        }
+
+    actual fun saveCustomNavIconColorHex(hex: Long?) {
+        preferences?.edit()?.apply {
+            val key = ProfileScopedKey.of("custom_nav_icon_color_hex")
+            if (hex == null) remove(key) else putLong(key, hex)
+        }?.apply()
+    }
+
+    actual fun loadMediaServersPayload(): String? =
+        preferences?.getString(ProfileScopedKey.of("media_servers_payload"), null)
+
+    actual fun saveMediaServersPayload(payload: String) {
+        preferences?.edit()?.putString(ProfileScopedKey.of("media_servers_payload"), payload)?.apply()
     }
 
 

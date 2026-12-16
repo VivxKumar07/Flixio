@@ -192,7 +192,7 @@ private class AndroidPlayerGestureController(
 
     override fun setVolume(level: Float): PlayerAudioLevel {
         val maxVolume = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
-        val clampedLevel = level.coerceIn(0f, 1.5f)
+        val clampedLevel = level.coerceIn(0f, 2.0f)
         val targetVolume = (clampedLevel.coerceIn(0f, 1f) * maxVolume.toFloat())
             .roundToInt()
             .coerceIn(0, maxVolume)

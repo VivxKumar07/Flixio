@@ -19,7 +19,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -142,10 +144,56 @@ fun PlayerSourcesPanel(
                 }
             }
 
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(10.dp))
+
+            var selectedQuality by remember(visible) { mutableStateOf<String?>(null) }
+            val qualityPresets = listOf("4K", "1080p", "720p", "480p")
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                AddonFilterChip(
+                    label = "All Quality",
+                    isSelected = selectedQuality == null,
+                    onClick = { selectedQuality = null },
+                )
+                qualityPresets.forEach { q ->
+                    AddonFilterChip(
+                        label = q,
+                        isSelected = selectedQuality == q,
+                        onClick = { selectedQuality = if (selectedQuality == q) null else q },
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(10.dp))
+
+            val filteredStreamsState = remember(streamsUiState, selectedQuality) {
+                val q = selectedQuality
+                if (q == null) {
+                    streamsUiState
+                } else {
+                    val needle = if (q == "4K") listOf("4k", "2160p", "uhd") else listOf(q.lowercase())
+                    streamsUiState.copy(
+                        groups = streamsUiState.groups.map { group ->
+                            group.copy(
+                                streams = group.streams.filter { stream ->
+                                    val haystack = listOfNotNull(stream.name, stream.description, stream.streamLabel)
+                                        .joinToString(" ")
+                                        .lowercase()
+                                    needle.any { it in haystack }
+                                },
+                            )
+                        },
+                    )
+                }
+            }
 
             PlayerStreamList(
-                streamsUiState = streamsUiState,
+                streamsUiState = filteredStreamsState,
                 onStreamSelected = onStreamSelected,
                 modifier = Modifier.weight(1f),
                 currentStreamUrl = currentStreamUrl,

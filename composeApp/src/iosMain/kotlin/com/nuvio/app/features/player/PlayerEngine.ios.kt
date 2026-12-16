@@ -352,7 +352,13 @@ actual fun PlatformPlayerSurface(
     // Render the player view
     Box(modifier = modifier) {
         UIKitViewController(
-            factory = { bridge.createPlayerViewController() },
+            factory = {
+                bridge.createPlayerViewController().also { vc ->
+                    val scale = platform.UIKit.UIScreen.mainScreen.scale
+                    vc.view.contentScaleFactor = scale
+                    vc.view.layer.contentsScale = scale
+                }
+            },
             modifier = Modifier
                 .fillMaxSize()
                 .onSizeChanged { size ->
@@ -364,6 +370,9 @@ actual fun PlatformPlayerSurface(
                     }
                 },
             onResize = { viewController, rect ->
+                val scale = platform.UIKit.UIScreen.mainScreen.scale
+                viewController.view.contentScaleFactor = scale
+                viewController.view.layer.contentsScale = scale
                 viewController.view.setFrame(rect)
                 rect.useContents {
                     bridge.syncVideoSurfaceLayout(

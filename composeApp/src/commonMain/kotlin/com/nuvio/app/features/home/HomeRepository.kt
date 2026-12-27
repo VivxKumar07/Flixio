@@ -42,8 +42,12 @@ object HomeRepository {
     private var collectionHeroRequestKey: String? = null
     private var lastPublishedCatalogHeroEmpty: Boolean = true
     private var lastErrorMessage: String? = null
+    private var heroRotationSeed: Long = com.nuvio.app.core.time.EpisodeReleaseDatePlatform.nowEpochMs() / (1000L * 60L * 60L)
 
     fun refresh(addons: List<ManagedAddon>, force: Boolean = false) {
+        if (force) {
+            heroRotationSeed = com.nuvio.app.core.time.EpisodeReleaseDatePlatform.nowEpochMs()
+        }
         val activeAddons = addons.enabledAddons()
         val requests = buildHomeCatalogDefinitions(activeAddons)
         currentDefinitions = requests
@@ -192,7 +196,9 @@ object HomeRepository {
             }
 
         val catalogHeroItems = if (snapshot.heroEnabled) {
-            val heroRandom = Random((requestKey?.hashCode() ?: 0).absoluteValue + 1)
+            val dayBucket = CurrentDateProvider.todayIsoDate().hashCode().toLong()
+            val combinedSeed = (requestKey?.hashCode()?.toLong() ?: 0L) xor dayBucket xor heroRotationSeed
+            val heroRandom = Random(combinedSeed.absoluteValue + 1L)
             currentDefinitions
                 .filter { definition -> preferences[definition.key]?.heroSourceEnabled != false }
                 .mapNotNull { definition -> cachedSections[definition.cacheKey] }

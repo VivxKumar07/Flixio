@@ -21,6 +21,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.Dispatchers
@@ -179,6 +180,11 @@ internal fun AppGate(
     var profileSelectionTransitionActive by rememberSaveable { mutableStateOf(false) }
     var skipProfileSelectionEnterAnimation by remember { mutableStateOf(false) }
     var mainContentStarted by rememberSaveable { mutableStateOf(false) }
+    var introPending by rememberSaveable {
+        mutableStateOf(
+            ownsAppRuntime && coroutineScope.coroutineContext[MotionDurationScale]?.scaleFactor != 0f,
+        )
+    }
     val externalMainContentReady = if (!renderMainContent && appGateController != null) {
         val ready by appGateController.mainContentReady.collectAsStateWithLifecycle()
         ready
@@ -413,9 +419,10 @@ internal fun AppGate(
     }
     profileOverlayState.targetState = profileOverlayVisible
     val launchOverlayVisible =
-        !renderMainContent &&
-            gateScreen == AppGateScreen.Main.name &&
-            !externalMainContentReady
+        introPending ||
+            (!renderMainContent &&
+                gateScreen == AppGateScreen.Main.name &&
+                !externalMainContentReady)
     val launchOverlayState = remember {
         MutableTransitionState(launchOverlayVisible)
     }
@@ -551,16 +558,27 @@ internal fun AppGate(
             }
         }
 
-        androidx.compose.animation.AnimatedVisibility(
-            visibleState = launchOverlayState,
-            enter = fadeIn(tween(400)),
-            exit = fadeOut(tween(400)),
-            modifier = Modifier.fillMaxSize(),
-        ) {
-            AppLaunchOverlay(
-                profile = profileState.activeProfile ?: profileState.profiles.firstOrNull(),
-                modifier = Modifier.fillMaxSize(),
+        if (introPending) {
+            FlixioStartupAnimation(
+                onFinished = { introPending = false },
+                modifier = Modifier
+                    .fillMaxSize()
+                    .zIndex(NuvioTokens.Z.dialog + 1f),
             )
+        } else {
+            androidx.compose.animation.AnimatedVisibility(
+                visibleState = launchOverlayState,
+                enter = fadeIn(tween(240)),
+                exit = fadeOut(tween(360)),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .zIndex(NuvioTokens.Z.dialog + 1f),
+            ) {
+                AppLaunchOverlay(
+                    profile = profileState.activeProfile ?: profileState.profiles.firstOrNull(),
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
         }
 
         androidx.compose.animation.AnimatedVisibility(

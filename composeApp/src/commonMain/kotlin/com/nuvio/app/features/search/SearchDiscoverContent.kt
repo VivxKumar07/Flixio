@@ -1,39 +1,67 @@
 package com.nuvio.app.features.search
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Explore
+import androidx.compose.material.icons.rounded.FamilyRestroom
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.HistoryEdu
+import androidx.compose.material.icons.rounded.LocalFireDepartment
+import androidx.compose.material.icons.rounded.LocalMovies
+import androidx.compose.material.icons.rounded.MenuBook
+import androidx.compose.material.icons.rounded.MovieFilter
+import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.Psychology
+import androidx.compose.material.icons.rounded.Public
+import androidx.compose.material.icons.rounded.RocketLaunch
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.SentimentVerySatisfied
+import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material.icons.rounded.SportsMma
+import androidx.compose.material.icons.rounded.TheaterComedy
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.WbTwilight
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import coil3.compose.AsyncImage
 import com.nuvio.app.core.network.NetworkCondition
-import com.nuvio.app.core.ui.ClashDisplayFontFamily
 import com.nuvio.app.core.ui.FlixioLoadingIndicator
+import com.nuvio.app.core.ui.HeadingFontFamily
 import com.nuvio.app.core.ui.ManropeFontFamily
 import com.nuvio.app.core.ui.NuvioDropdownChip
 import com.nuvio.app.core.ui.NuvioDropdownOption
@@ -46,7 +74,7 @@ import com.nuvio.app.features.home.components.PosterGridSkeletonRow
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
 
-private val CuratedCategories = listOf(
+private val DefaultGenres = listOf(
     "Action",
     "Comedy",
     "Drama",
@@ -55,17 +83,10 @@ private val CuratedCategories = listOf(
     "Thriller",
     "Anime",
     "Animation",
-)
-
-private val CategoryBackgrounds = mapOf(
-    "Action" to "https://images.metahub.space/background/medium/tt0848228/img.jpg",
-    "Comedy" to "https://images.metahub.space/background/medium/tt0468569/img.jpg",
-    "Drama" to "https://images.metahub.space/background/medium/tt0111161/img.jpg",
-    "Horror" to "https://images.metahub.space/background/medium/tt1457767/img.jpg",
-    "Sci-Fi" to "https://images.metahub.space/background/medium/tt0816692/img.jpg",
-    "Thriller" to "https://images.metahub.space/background/medium/tt0114369/img.jpg",
-    "Anime" to "https://images.metahub.space/background/medium/tt2560140/img.jpg",
-    "Animation" to "https://images.metahub.space/background/medium/tt0114709/img.jpg",
+    "Mystery",
+    "Crime",
+    "Romance",
+    "Fantasy",
 )
 
 internal fun LazyListScope.discoverContent(
@@ -82,10 +103,8 @@ internal fun LazyListScope.discoverContent(
     onPosterClick: ((MetaPreview) -> Unit)? = null,
     onPosterLongClick: ((MetaPreview) -> Unit)? = null,
 ) {
-    item {
-        DiscoverSectionHeader(modifier = Modifier.padding(horizontal = 16.dp))
-    }
-    item {
+    // All 3 original dropdowns: Type, Catalog, Genre
+    item(key = "discover_filters") {
         DiscoverFilterRow(
             state = state,
             modifier = Modifier.padding(horizontal = 16.dp),
@@ -95,95 +114,37 @@ internal fun LazyListScope.discoverContent(
         )
     }
 
-    if (state.selectedGenre == null) {
-        // Show 8 curated category cards in 2 columns (4 rows)
-        val categories = CuratedCategories
-        val rows = (categories.size + 1) / 2
-        items(count = rows, key = { "search_cat_row_$it" }) { rowIndex ->
-            val firstIdx = rowIndex * 2
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                val cat1 = categories[firstIdx]
-                CategoryCard(
-                    categoryName = cat1,
-                    imageUrl = CategoryBackgrounds[cat1],
-                    onClick = { onGenreSelected(cat1) },
-                    modifier = Modifier.weight(1f),
-                )
-                if (firstIdx + 1 < categories.size) {
-                    val cat2 = categories[firstIdx + 1]
-                    CategoryCard(
-                        categoryName = cat2,
-                        imageUrl = CategoryBackgrounds[cat2],
-                        onClick = { onGenreSelected(cat2) },
-                        modifier = Modifier.weight(1f),
-                    )
-                } else {
-                    Spacer(modifier = Modifier.weight(1f))
-                }
-            }
+    // Minimalist, crisp text-only genre selector pills (clean horizontal scroll)
+    item(key = "discover_genre_rail") {
+        val genres = remember(state.genreOptions) {
+            if (state.genreOptions.isNotEmpty()) state.genreOptions else DefaultGenres
         }
-        if (state.items.isNotEmpty() || state.isLoading) {
-            item(key = "discover_all_header") {
-                val catalogTitle = state.selectedCatalog?.catalogName
-                    ?: stringResource(Res.string.compose_search_discover_title)
-                Text(
-                    text = catalogTitle,
-                    fontFamily = ClashDisplayFontFamily,
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onBackground,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-                )
-            }
-        }
-    } else {
-        // Show active category bar and filtered content
-        item(key = "active_genre_bar") {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(MaterialTheme.nuvio.colors.surfaceCard)
-                            .border(1.dp, MaterialTheme.nuvio.colors.borderSubtle, RoundedCornerShape(8.dp))
-                            .clickable { onGenreSelected(null) }
-                            .padding(horizontal = 10.dp, vertical = 5.dp),
-                    ) {
-                        Text(
-                            text = "← All Categories",
-                            fontFamily = ManropeFontFamily,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                    }
-                    Spacer(modifier = Modifier.width(10.dp))
-                    Text(
-                        text = state.selectedGenre.orEmpty(),
-                        fontFamily = ClashDisplayFontFamily,
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onBackground,
-                    )
-                }
-            }
+        val allowAll = state.selectedCatalog?.genreRequired != true
+        GenrePillRail(
+            genres = genres,
+            selectedGenre = state.selectedGenre,
+            showAllOption = allowAll,
+            onGenreSelected = onGenreSelected,
+        )
+    }
+
+    if (state.items.isNotEmpty() || state.isLoading || state.selectedGenre != null) {
+        item(key = "discover_grid_header") {
+            DiscoverGridHeader(
+                catalogName = state.selectedCatalog?.catalogName
+                    ?: stringResource(Res.string.compose_search_discover_title),
+                selectedGenre = state.selectedGenre,
+                itemCount = state.items.size,
+                canClearGenre = state.selectedGenre != null && state.selectedCatalog?.genreRequired != true,
+                onClearGenre = { onGenreSelected(null) },
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+            )
         }
     }
 
     when {
         (state.isLoading || isSourceLoading) && state.items.isEmpty() -> {
-            items(2) {
+            items(3, key = { "discover_skeleton_$it" }) {
                 PosterGridSkeletonRow(
                     columns = columns,
                     modifier = Modifier.padding(horizontal = 16.dp),
@@ -192,7 +153,7 @@ internal fun LazyListScope.discoverContent(
         }
 
         state.items.isEmpty() -> {
-            item {
+            item(key = "discover_empty") {
                 DiscoverEmptyStateCard(
                     reason = state.emptyStateReason,
                     errorMessage = state.errorMessage,
@@ -204,7 +165,10 @@ internal fun LazyListScope.discoverContent(
         }
 
         else -> {
-            items(count = (state.items.size + columns - 1) / columns) { rowIndex ->
+            items(
+                count = (state.items.size + columns - 1) / columns,
+                key = { rowIndex -> "discover_row_$rowIndex" },
+            ) { rowIndex ->
                 val firstIndex = rowIndex * columns
                 PosterGridRow(
                     items = state.items.subList(firstIndex, minOf(firstIndex + columns, state.items.size)),
@@ -217,7 +181,7 @@ internal fun LazyListScope.discoverContent(
                 )
             }
             if (state.isLoading) {
-                item {
+                item(key = "discover_loading_more") {
                     CatalogLoadingFooter(
                         modifier = Modifier.padding(horizontal = 16.dp),
                     )
@@ -228,75 +192,199 @@ internal fun LazyListScope.discoverContent(
 }
 
 @Composable
-private fun CategoryCard(
-    categoryName: String,
-    imageUrl: String?,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
+private fun GenrePillRail(
+    genres: List<String>,
+    selectedGenre: String?,
+    showAllOption: Boolean,
+    onGenreSelected: (String?) -> Unit,
 ) {
-    val shape = RoundedCornerShape(16.dp)
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(80.dp)
-            .clip(shape)
-            .background(MaterialTheme.nuvio.colors.surfaceCard)
-            .border(
-                width = 1.dp,
-                color = MaterialTheme.nuvio.colors.borderSubtle.copy(alpha = 0.45f),
-                shape = shape,
-            )
-            .clickable(onClick = onClick),
+    LazyRow(
+        modifier = Modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 2.dp),
+        horizontalArrangement = Arrangement.spacedBy(7.dp),
     ) {
-        if (!imageUrl.isNullOrBlank()) {
-            AsyncImage(
-                model = imageUrl,
-                contentDescription = null,
-                modifier = Modifier.fillMaxSize(),
-                contentScale = ContentScale.Crop,
+        if (showAllOption) {
+            item(key = "genre_all") {
+                GenreChip(
+                    label = stringResource(Res.string.discover_all_genres),
+                    selected = selectedGenre == null,
+                    onClick = { onGenreSelected(null) },
+                )
+            }
+        }
+        items(items = genres, key = { "genre_$it" }) { genre ->
+            GenreChip(
+                label = genre,
+                selected = selectedGenre.equals(genre, ignoreCase = true),
+                onClick = {
+                    val isSelected = selectedGenre.equals(genre, ignoreCase = true)
+                    if (isSelected && showAllOption) onGenreSelected(null) else onGenreSelected(genre)
+                },
             )
         }
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(
-                            Color.Transparent,
-                            Color(0x20000000),
-                            Color(0xBB08090C),
-                        ),
-                    ),
-                ),
-        )
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 16.dp, vertical = 14.dp),
-            contentAlignment = Alignment.BottomStart,
+    }
+}
+
+private fun genreIconFor(label: String): ImageVector =
+    when (label.trim().lowercase()) {
+        "all", "all genres" -> Icons.Rounded.LocalMovies
+        "action" -> Icons.Rounded.LocalFireDepartment
+        "adventure" -> Icons.Rounded.Explore
+        "comedy" -> Icons.Rounded.SentimentVerySatisfied
+        "drama" -> Icons.Rounded.TheaterComedy
+        "horror" -> Icons.Rounded.Visibility
+        "sci-fi", "science fiction", "sci-fi & fantasy" -> Icons.Rounded.RocketLaunch
+        "thriller" -> Icons.Rounded.Bolt
+        "anime" -> Icons.Rounded.AutoAwesome
+        "animation" -> Icons.Rounded.MovieFilter
+        "mystery" -> Icons.Rounded.Search
+        "crime" -> Icons.Rounded.Shield
+        "romance" -> Icons.Rounded.Favorite
+        "fantasy" -> Icons.Rounded.AutoAwesome
+        "documentary" -> Icons.Rounded.MenuBook
+        "family", "kids" -> Icons.Rounded.FamilyRestroom
+        "history" -> Icons.Rounded.HistoryEdu
+        "music" -> Icons.Rounded.MusicNote
+        "war", "war & politics" -> Icons.Rounded.SportsMma
+        "western" -> Icons.Rounded.WbTwilight
+        "news", "reality", "talk" -> Icons.Rounded.Public
+        "psychological" -> Icons.Rounded.Psychology
+        else -> Icons.Rounded.LocalMovies
+    }
+
+@Composable
+private fun GenreChip(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    val tokens = MaterialTheme.nuvio
+    val bg by animateColorAsState(
+        targetValue = if (selected) tokens.colors.textPrimary else Color.White.copy(alpha = 0.055f),
+        animationSpec = tween(160),
+        label = "genre_chip_bg",
+    )
+    val fg by animateColorAsState(
+        targetValue = if (selected) tokens.colors.background else tokens.colors.textSecondary,
+        animationSpec = tween(160),
+        label = "genre_chip_fg",
+    )
+    val border by animateColorAsState(
+        targetValue = if (selected) Color.Transparent else Color.White.copy(alpha = 0.09f),
+        animationSpec = tween(160),
+        label = "genre_chip_border",
+    )
+    val icon = remember(label) { genreIconFor(label) }
+
+    Surface(
+        modifier = Modifier
+            .clip(RoundedCornerShape(10.dp))
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(10.dp),
+        color = bg,
+        border = BorderStroke(tokens.borders.hairline, border),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = fg,
+                modifier = Modifier.size(14.dp),
+            )
             Text(
-                text = categoryName,
-                fontFamily = ClashDisplayFontFamily,
-                fontWeight = FontWeight.Bold,
-                fontSize = 18.sp,
-                color = Color.White,
+                text = label,
+                fontFamily = ManropeFontFamily,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                fontSize = 12.5.sp,
+                color = fg,
                 maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
     }
 }
 
 @Composable
-private fun DiscoverSectionHeader(modifier: Modifier = Modifier) {
-    Text(
-        text = stringResource(Res.string.compose_search_discover_title),
-        modifier = modifier,
-        fontFamily = ClashDisplayFontFamily,
-        fontSize = 24.sp,
-        fontWeight = FontWeight.Bold,
-        color = MaterialTheme.colorScheme.onBackground,
-    )
+private fun DiscoverGridHeader(
+    catalogName: String,
+    selectedGenre: String?,
+    itemCount: Int,
+    canClearGenre: Boolean,
+    onClearGenre: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val tokens = MaterialTheme.nuvio
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = selectedGenre ?: catalogName,
+                fontFamily = HeadingFontFamily,
+                fontWeight = FontWeight.Bold,
+                fontSize = 19.sp,
+                color = tokens.colors.textPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                letterSpacing = (-0.4).sp,
+            )
+            if (selectedGenre != null) {
+                Text(
+                    text = catalogName,
+                    fontFamily = ManropeFontFamily,
+                    fontSize = 12.sp,
+                    color = tokens.colors.textMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+
+        if (canClearGenre) {
+            Surface(
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .clickable(onClick = onClearGenre),
+                shape = CircleShape,
+                color = tokens.colors.surface,
+                border = BorderStroke(tokens.borders.hairline, tokens.colors.borderSubtle),
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Close,
+                        contentDescription = null,
+                        tint = tokens.colors.textMuted,
+                        modifier = Modifier.size(13.dp),
+                    )
+                    Text(
+                        text = stringResource(Res.string.compose_search_clear),
+                        fontFamily = ManropeFontFamily,
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = tokens.colors.textSecondary,
+                    )
+                }
+            }
+        } else if (itemCount > 0) {
+            Text(
+                text = "$itemCount titles",
+                fontFamily = ManropeFontFamily,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Medium,
+                color = tokens.colors.textMuted,
+            )
+        }
+    }
 }
 
 @Composable
@@ -310,6 +398,7 @@ private fun DiscoverFilterRow(
     Row(
         modifier = modifier.horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         NuvioDropdownChip(
             title = stringResource(Res.string.discover_select_type),
@@ -327,7 +416,6 @@ private fun DiscoverFilterRow(
             enabled = state.catalogOptions.isNotEmpty(),
             onSelected = { onCatalogSelected(it.key) },
         )
-
         val selectedCatalog = state.selectedCatalog
         val genreOptions = buildList {
             if (selectedCatalog?.genreRequired != true) {
@@ -353,7 +441,7 @@ private fun CatalogLoadingFooter(modifier: Modifier = Modifier) {
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .padding(vertical = 8.dp),
+            .padding(vertical = 10.dp),
         contentAlignment = Alignment.Center,
     ) {
         FlixioLoadingIndicator(

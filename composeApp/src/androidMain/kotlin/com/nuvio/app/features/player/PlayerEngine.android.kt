@@ -34,6 +34,7 @@ import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.getString
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.C
 import androidx.media3.common.Format
 import androidx.media3.common.MediaItem
@@ -110,15 +111,17 @@ actual fun PlatformPlayerSurface(
     initialPositionRequestKey: String?,
     resizeMode: PlayerResizeMode,
     useNativeController: Boolean,
+    preferredAutoEngine: AndroidPlaybackEngine?,
     onInitialPositionHandled: (key: String, handled: Boolean) -> Unit,
     onControllerReady: (PlayerEngineController) -> Unit,
     onSnapshot: (PlayerPlaybackSnapshot) -> Unit,
     onError: (String?) -> Unit,
 ) {
-    val playerSettings = remember {
+    val context = LocalContext.current
+    val playerSettings by remember {
         PlayerSettingsRepository.ensureLoaded()
-        PlayerSettingsRepository.uiState.value
-    }
+        PlayerSettingsRepository.uiState
+    }.collectAsStateWithLifecycle()
     val playerSourceKey = listOf(
         sourceUrl,
         sourceAudioUrl.orEmpty(),
@@ -128,9 +131,31 @@ actual fun PlatformPlayerSurface(
         useYoutubeChunkedPlayback,
         initialPositionRequestKey.orEmpty(),
     )
-    var activeEngine by remember(playerSourceKey, playerSettings.androidPlaybackEngine) {
-        mutableStateOf(playerSettings.androidPlaybackEngine.initialAndroidEngine())
+    var activeEngine by remember(playerSourceKey) {
+        mutableStateOf(playerSettings.androidPlaybackEngine.initialAndroidEngine(preferredAutoEngine))
     }
+    var attemptedEngines by remember(playerSourceKey) {
+        mutableStateOf(setOf(activeEngine))
+    }
+    var fallbackPositionMs by remember(playerSourceKey) {
+        mutableStateOf<Long?>(null)
+    }
+    var lastKnownPositionMs by remember(playerSourceKey) {
+        mutableStateOf(initialPositionMs?.takeIf { it > 0L } ?: 0L)
+    }
+    LaunchedEffect(playerSourceKey, playerSettings.androidPlaybackEngine, preferredAutoEngine) {
+        val targetEngine = playerSettings.androidPlaybackEngine.initialAndroidEngine(preferredAutoEngine)
+        if (targetEngine != activeEngine) {
+            fallbackPositionMs = lastKnownPositionMs.takeIf { it > 0L } ?: initialPositionMs
+            attemptedEngines = setOf(targetEngine)
+            initialPositionRequestKey?.let { key ->
+                onInitialPositionHandled(key, false)
+            }
+            activeEngine = targetEngine
+            onError(null)
+        }
+    }
+    val effectiveInitialPositionMs = fallbackPositionMs ?: initialPositionMs
 
     when (activeEngine) {
         ResolvedAndroidPlaybackEngine.ExoPlayer -> ExoPlayerSurface(
@@ -143,16 +168,27 @@ actual fun PlatformPlayerSurface(
             useYoutubeChunkedPlayback = useYoutubeChunkedPlayback,
             modifier = modifier,
             playWhenReady = playWhenReady,
-            initialPositionMs = initialPositionMs,
+            initialPositionMs = effectiveInitialPositionMs,
             initialPositionRequestKey = initialPositionRequestKey,
             resizeMode = resizeMode,
             useNativeController = useNativeController,
             onInitialPositionHandled = onInitialPositionHandled,
             onControllerReady = onControllerReady,
-            onSnapshot = onSnapshot,
+            onSnapshot = { snapshot ->
+                if (snapshot.positionMs > 0L) {
+                    lastKnownPositionMs = snapshot.positionMs
+                }
+                onSnapshot(snapshot)
+            },
             onError = { message ->
-                if (message != null && playerSettings.androidPlaybackEngine == AndroidPlaybackEngine.Auto) {
-                    Log.w(TAG, "ExoPlayer failed; falling back to libmpv: $message")
+                if (
+                    message != null &&
+                    playerSettings.androidPlaybackEngine == AndroidPlaybackEngine.Auto &&
+                    ResolvedAndroidPlaybackEngine.Libmpv !in attemptedEngines
+                ) {
+                    Log.w(TAG, "ExoPlayer failed; dynamically switching to libmpv at ${lastKnownPositionMs}ms: $message")
+                    fallbackPositionMs = lastKnownPositionMs.takeIf { it > 0L } ?: effectiveInitialPositionMs
+                    attemptedEngines = attemptedEngines + ResolvedAndroidPlaybackEngine.Libmpv
                     initialPositionRequestKey?.let { key ->
                         onInitialPositionHandled(key, false)
                     }
@@ -164,9 +200,9 @@ actual fun PlatformPlayerSurface(
             },
         )
         ResolvedAndroidPlaybackEngine.Libmpv -> {
-            LaunchedEffect(initialPositionRequestKey) {
+            LaunchedEffect(initialPositionRequestKey, effectiveInitialPositionMs) {
                 initialPositionRequestKey?.let { key ->
-                    onInitialPositionHandled(key, false)
+                    onInitialPositionHandled(key, (effectiveInitialPositionMs ?: 0L) > 0L)
                 }
             }
             LibmpvPlayerSurface(
@@ -174,6 +210,7 @@ actual fun PlatformPlayerSurface(
                 sourceAudioUrl = sourceAudioUrl,
                 sourceHeaders = sourceHeaders,
                 externalSubtitles = externalSubtitles,
+                initialPositionMs = effectiveInitialPositionMs,
                 modifier = modifier,
                 playWhenReady = playWhenReady,
                 resizeMode = resizeMode,
@@ -181,8 +218,30 @@ actual fun PlatformPlayerSurface(
                 hardwareDecodingEnabled = playerSettings.androidLibmpvHardwareDecodingEnabled,
                 yuv420pEnabled = playerSettings.androidLibmpvYuv420pEnabled,
                 onControllerReady = onControllerReady,
-                onSnapshot = onSnapshot,
-                onError = onError,
+                onSnapshot = { snapshot ->
+                    if (snapshot.positionMs > 0L) {
+                        lastKnownPositionMs = snapshot.positionMs
+                    }
+                    onSnapshot(snapshot)
+                },
+                onError = { message ->
+                    if (
+                        message != null &&
+                        playerSettings.androidPlaybackEngine == AndroidPlaybackEngine.Auto &&
+                        ResolvedAndroidPlaybackEngine.ExoPlayer !in attemptedEngines
+                    ) {
+                        Log.w(TAG, "libmpv failed; dynamically switching to ExoPlayer at ${lastKnownPositionMs}ms: $message")
+                        fallbackPositionMs = lastKnownPositionMs.takeIf { it > 0L } ?: effectiveInitialPositionMs
+                        attemptedEngines = attemptedEngines + ResolvedAndroidPlaybackEngine.ExoPlayer
+                        initialPositionRequestKey?.let { key ->
+                            onInitialPositionHandled(key, false)
+                        }
+                        activeEngine = ResolvedAndroidPlaybackEngine.ExoPlayer
+                        onError(null)
+                    } else {
+                        onError(message)
+                    }
+                },
             )
         }
     }
@@ -193,9 +252,14 @@ private enum class ResolvedAndroidPlaybackEngine {
     Libmpv,
 }
 
-private fun AndroidPlaybackEngine.initialAndroidEngine(): ResolvedAndroidPlaybackEngine =
+private fun AndroidPlaybackEngine.initialAndroidEngine(
+    preferredAutoEngine: AndroidPlaybackEngine? = null,
+): ResolvedAndroidPlaybackEngine =
     when (this) {
-        AndroidPlaybackEngine.Auto,
+        AndroidPlaybackEngine.Auto -> when (preferredAutoEngine) {
+            AndroidPlaybackEngine.Libmpv -> ResolvedAndroidPlaybackEngine.Libmpv
+            else -> ResolvedAndroidPlaybackEngine.ExoPlayer
+        }
         AndroidPlaybackEngine.ExoPlayer -> ResolvedAndroidPlaybackEngine.ExoPlayer
         AndroidPlaybackEngine.Libmpv -> ResolvedAndroidPlaybackEngine.Libmpv
     }
@@ -902,6 +966,20 @@ private fun ExoPlayerSurface(
                 override fun applySubtitleStyle(style: SubtitleStyleState) {
                     currentSubtitleStyle = style
                     playerViewRef?.applySubtitleStyle(style, pipSubtitleScale)
+                    // Immediately re-transform currently visible cues so ALL CAPS / lowercase updates live.
+                    val activeCues = exoPlayer.currentCues.cues
+                    if (activeCues.isNotEmpty()) {
+                        val transformed = activeCues.map { cue ->
+                            val raw = cue.text?.toString() ?: return@map cue
+                            val nextText = when (style.textCase) {
+                                SubtitleTextCase.UPPERCASE -> raw.uppercase()
+                                SubtitleTextCase.LOWERCASE -> raw.lowercase()
+                                SubtitleTextCase.NORMAL -> raw
+                            }
+                            if (nextText != raw) cue.buildUpon().setText(nextText).build() else cue
+                        }
+                        playerViewRef?.subtitleView?.setCues(transformed)
+                    }
                 }
 
                 override fun applySubtitlePreferences(
@@ -978,6 +1056,7 @@ private fun LibmpvPlayerSurface(
     sourceAudioUrl: String?,
     sourceHeaders: Map<String, String>,
     externalSubtitles: List<com.nuvio.app.features.streams.StreamSubtitle>,
+    initialPositionMs: Long? = null,
     modifier: Modifier,
     playWhenReady: Boolean,
     resizeMode: PlayerResizeMode,
@@ -1196,6 +1275,7 @@ private fun LibmpvPlayerSurface(
             requestHeaders = sanitizedSourceHeaders,
             externalSubtitles = externalSubtitles,
             playWhenReady = latestPlayWhenReady.value,
+            startPositionMs = initialPositionMs,
         )
     }
 
@@ -1338,6 +1418,7 @@ private class NuvioLibmpvView(
         requestHeaders: Map<String, String>,
         externalSubtitles: List<com.nuvio.app.features.streams.StreamSubtitle>,
         playWhenReady: Boolean,
+        startPositionMs: Long? = null,
     ) = withContext(mpvDispatcher) {
         if (!released.get()) {
             val sameSource =
@@ -1350,7 +1431,10 @@ private class NuvioLibmpvView(
             currentRequestHeaders = requestHeaders
             currentExternalSubtitles = externalSubtitles
             if (!sameSource) {
-                loadCurrentSourceNow(playWhenReady = playWhenReady)
+                loadCurrentSourceNow(
+                    playWhenReady = playWhenReady,
+                    startPositionMs = startPositionMs,
+                )
             } else {
                 applyRequestHeadersNow(requestHeaders)
                 setPausedNow(!playWhenReady)
@@ -1358,11 +1442,16 @@ private class NuvioLibmpvView(
         }
     }
 
-    private fun loadCurrentSourceNow(playWhenReady: Boolean) {
+    private fun loadCurrentSourceNow(playWhenReady: Boolean, startPositionMs: Long? = null) {
         val sourceUrl = currentSourceUrl ?: return
         applyRequestHeadersNow(currentRequestHeaders)
         setPausedNow(!playWhenReady)
         mpv.setPropertyString("aid", "auto")
+        if (startPositionMs != null && startPositionMs > 0L) {
+            mpv.setPropertyString("start", (startPositionMs / 1000.0).toString())
+        } else {
+            mpv.setPropertyString("start", "none")
+        }
         mpv.command("loadfile", sourceUrl.toMpvSource(), "replace")
         currentSourceAudioUrl?.takeIf { it.isNotBlank() }?.let { sourceAudioUrl ->
             mpv.command("audio-add", sourceAudioUrl.toMpvSource(), "auto")
@@ -1595,23 +1684,38 @@ private class NuvioLibmpvView(
 
             override fun applySubtitleStyle(style: SubtitleStyleState) {
                 executeMpv {
-                    val mpvFont = when (style.fontPreference) {
-                        SubtitleFontPreference.DEFAULT -> "sans-serif"
-                        SubtitleFontPreference.GOOGLE_SANS -> ensureFontExtracted(context, "google_sans.ttf")?.absolutePath ?: "sans-serif"
-                        SubtitleFontPreference.NETFLIX_SANS -> ensureFontExtracted(context, "netflix_sans.ttf")?.absolutePath ?: "sans-serif"
-                        SubtitleFontPreference.CURSIVE -> ensureFontExtracted(context, "cursive.ttf")?.absolutePath ?: "cursive"
-                        SubtitleFontPreference.MANROPE -> ensureFontExtracted(context, "manrope.ttf")?.absolutePath ?: "sans-serif"
-                        SubtitleFontPreference.JETBRAINS_MONO -> ensureFontExtracted(context, "jetbrains_sans_regular.ttf")?.absolutePath ?: "monospace"
-                        SubtitleFontPreference.FLIXIO_ORIGINAL -> ensureFontExtracted(context, "clash_display_bold.ttf")?.absolutePath ?: "sans-serif-medium"
-                        SubtitleFontPreference.SANS_SERIF -> "sans-serif"
-                        SubtitleFontPreference.SERIF -> "serif"
+                    val fontFile = when (style.fontPreference) {
+                        SubtitleFontPreference.DEFAULT -> null
+                        SubtitleFontPreference.GOOGLE_SANS -> ensureFontExtracted(context, "google_sans.ttf")
+                        SubtitleFontPreference.NETFLIX_SANS -> ensureFontExtracted(context, "netflix_sans.ttf")
+                        SubtitleFontPreference.CURSIVE -> ensureFontExtracted(context, "cursive.ttf")
+                        SubtitleFontPreference.MANROPE -> ensureFontExtracted(context, "manrope.ttf")
+                        SubtitleFontPreference.JETBRAINS_MONO -> ensureFontExtracted(context, "jetbrains_sans_regular.ttf")
+                        SubtitleFontPreference.FLIXIO_ORIGINAL -> ensureFontExtracted(context, "clash_display_bold.ttf")
+                        SubtitleFontPreference.SANS_SERIF -> null
+                        SubtitleFontPreference.SERIF -> null
                         SubtitleFontPreference.CUSTOM -> {
                             val path = style.customFontPath
-                            if (!path.isNullOrBlank() && File(path).exists()) path else "sans-serif"
+                            if (!path.isNullOrBlank() && File(path).exists()) File(path) else null
                         }
                     }
+                    val fontsDir = fontFile?.parentFile?.absolutePath ?: context.cacheDir.absolutePath
+                    mpv.setPropertyString("sub-fonts-dir", fontsDir)
+                    val isCustomFont = style.fontPreference != SubtitleFontPreference.DEFAULT
+                    mpv.setPropertyString("sub-ass-override", if (isCustomFont || style.bold || style.textCase != SubtitleTextCase.NORMAL) "force" else "no")
+                    val mpvFont = when (style.fontPreference) {
+                        SubtitleFontPreference.DEFAULT -> "sans-serif"
+                        SubtitleFontPreference.GOOGLE_SANS -> fontFile?.nameWithoutExtension ?: "sans-serif"
+                        SubtitleFontPreference.NETFLIX_SANS -> "Netflix Sans"
+                        SubtitleFontPreference.CURSIVE -> fontFile?.nameWithoutExtension ?: "cursive"
+                        SubtitleFontPreference.MANROPE -> "Manrope"
+                        SubtitleFontPreference.JETBRAINS_MONO -> "JetBrains Sans"
+                        SubtitleFontPreference.FLIXIO_ORIGINAL -> "Clash Display"
+                        SubtitleFontPreference.SANS_SERIF -> "sans-serif"
+                        SubtitleFontPreference.SERIF -> "serif"
+                        SubtitleFontPreference.CUSTOM -> fontFile?.nameWithoutExtension ?: "sans-serif"
+                    }
                     val isBold = style.bold
-                    mpv.setPropertyString("sub-ass-override", "no")
                     mpv.setPropertyString("sub-font", mpvFont)
                     mpv.setPropertyString("sub-color", style.textColor.toMpvColor())
                     mpv.setPropertyString("sub-back-color", style.backgroundColor.toMpvColor())

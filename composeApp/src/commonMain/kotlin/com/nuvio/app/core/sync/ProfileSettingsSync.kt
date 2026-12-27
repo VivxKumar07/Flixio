@@ -126,10 +126,17 @@ object ProfileSettingsSync {
                 val remoteJson = response?.settingsJson
 
                 if (remoteJson == null) {
-                    log.i { "pull(profileId=$profileId) — no remote settings blob found" }
+                    log.i { "pull(profileId=$profileId) — no remote settings blob found; seeding remote from local" }
+                    val authState = AuthRepository.state.value
+                    if (authState is AuthState.Authenticated && !authState.isAnonymous) {
+                        runCatching { pushToRemoteLocked(profileId, localBlob) }
+                            .onFailure { error -> log.e(error) { "pull(profileId=$profileId) — failed to seed remote blob" } }
+                    }
                     return@withLock false
                 }
 
+                val previousCloudStreamPayload = localBlob.features.cloudStreamSyncPayload
+                var shouldPushMergedCloudStream = false
                 isApplyingRemoteBlob = true
                 try {
                     val remoteBlob = runCatching {
@@ -146,9 +153,27 @@ object ProfileSettingsSync {
 
                     if (ProfileRepository.activeProfileId != profileId) return@withLock false
                     applyRemoteBlob(remoteBlob)
+                    val remoteCloudStreamPayload = remoteBlob.features.cloudStreamSyncPayload
+                    if (remoteCloudStreamPayload.isNotBlank()) {
+                        runCatching {
+                            CloudStreamRepository.importSyncPayload(remoteCloudStreamPayload)
+                        }.onFailure { error ->
+                            log.w(error) { "pull(profileId=$profileId) — failed to import CloudStream sync payload" }
+                        }
+                    }
+                    // If local had repos/plugins that remote didn't know about yet, push the merged union back.
+                    val mergedPayload = CloudStreamRepository.exportSyncPayload()
+                    if (previousCloudStreamPayload.isNotBlank() && mergedPayload != remoteCloudStreamPayload) {
+                        shouldPushMergedCloudStream = true
+                    }
                     skipNextPushSignature = currentObservedStateSignature()
                 } finally {
                     isApplyingRemoteBlob = false
+                }
+
+                if (shouldPushMergedCloudStream) {
+                    runCatching { pushToRemoteLocked(profileId, exportSettingsBlob()) }
+                        .onFailure { error -> log.w(error) { "pull(profileId=$profileId) — failed to push merged CloudStream repos" } }
                 }
 
                 log.i { "pull(profileId=$profileId) — applied remote settings blob" }
@@ -200,6 +225,15 @@ object ProfileSettingsSync {
             }
         }
 
+    fun requestPush() {
+        val authState = AuthRepository.state.value
+        if (authState !is AuthState.Authenticated || authState.isAnonymous) return
+        if (isApplyingRemoteBlob || isServerSyncInFlight) return
+        scope.launch {
+            pushCurrentProfileToRemote()
+        }
+    }
+
     @OptIn(FlowPreview::class)
     private fun observeLocalChangesAndPush() {
         val signatureFlows = listOf(
@@ -223,7 +257,11 @@ object ProfileSettingsSync {
             TraktCommentsSettings.enabled.map { "trakt_comments" },
             EpisodeReleaseNotificationsRepository.uiState.map { "episode_release_alerts" },
             FlixioSpecialsSettingsRepository.currentSettings.map { "flixio_specials" },
-            CloudStreamRepository.uiState.map { "cloudstream_${it.repositories.size}_${it.plugins.count { p -> p.isRunnable }}" },
+            CloudStreamRepository.uiState.map { state ->
+                val repos = state.repositories.map { it.manifest.sourceUrl }.sorted().joinToString(",")
+                val enabled = state.plugins.filter { it.isRunnable }.map { it.metadata.internalName }.sorted().joinToString(",")
+                "cloudstream_${state.securityWarningAccepted}_${repos}_$enabled"
+            },
         )
 
         observeJob = scope.launch {
@@ -365,11 +403,6 @@ object ProfileSettingsSync {
         EpisodeReleaseNotificationsRepository.applyFromSyncEnabled(blob.features.notificationsSettings.episodeReleaseAlertsEnabled)
         if (blob.features.flixioSpecialsPayload.isNotBlank()) {
             FlixioSpecialsSettingsRepository.importBackupJson(blob.features.flixioSpecialsPayload)
-        }
-        if (blob.features.cloudStreamSyncPayload.isNotBlank()) {
-            scope.launch {
-                CloudStreamRepository.importSyncPayload(blob.features.cloudStreamSyncPayload)
-            }
         }
     }
 

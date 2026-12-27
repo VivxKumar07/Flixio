@@ -98,14 +98,6 @@ internal fun LazyListScope.flixioSpecialsSettingsContent(
             ) {
                 SettingsGroup(isTablet = isTablet) {
                     SettingsSwitchRow(
-                        title = "Disable Top-Left Corner Light Spreading",
-                        description = "Turn off the ambient gradient glow spreading from the top-left corner on the home screen",
-                        checked = settings.disableTopLeftLightSpreading,
-                        isTablet = isTablet,
-                        onCheckedChange = { FlixioSpecialsSettingsRepository.setDisableTopLeftLightSpreading(it) },
-                    )
-                    SettingsGroupDivider(isTablet = isTablet)
-                    SettingsSwitchRow(
                         title = "Disable Ambient Wallpaper",
                         description = "Turn off background poster wallpapers and use pure dark theme backdrop",
                         checked = settings.disableWallpaper,

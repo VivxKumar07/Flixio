@@ -232,7 +232,19 @@ internal fun PlayerScreenRuntime.cycleResizeMode() {
 }
 
 internal fun PlayerScreenRuntime.cyclePlaybackSpeed() {
-    val speeds = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f, 2.25f, 2.5f, 2.75f, 3f)
+    val speedPrefs = com.nuvio.app.features.settings.FlixioSpecialsSettingsRepository.snapshot()
+    val minSpeed = speedPrefs.playbackSpeedMin.coerceIn(0.25f, 3.0f)
+    val maxSpeed = speedPrefs.playbackSpeedMax.coerceIn(minSpeed, 4.0f)
+    val speeds = buildList {
+        var value = minSpeed
+        while (value <= maxSpeed + 0.001f) {
+            add((kotlin.math.round(value * 100f) / 100f))
+            value += 0.25f
+        }
+        if (isEmpty() || last() < maxSpeed - 0.01f) {
+            add(kotlin.math.round(maxSpeed * 100f) / 100f)
+        }
+    }
     val current = playbackSnapshot.playbackSpeed
     val next = speeds.firstOrNull { it > current + 0.01f } ?: speeds.first()
     playerController?.setPlaybackSpeed(next)

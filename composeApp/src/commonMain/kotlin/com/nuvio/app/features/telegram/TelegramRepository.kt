@@ -103,7 +103,12 @@ object TelegramRepository {
             buildJsonObject {
                 put("@type", "setAuthenticationPhoneNumber")
                 put("phone_number", formatted)
-                put("settings", JsonNull)
+                put(
+                    "settings",
+                    buildJsonObject {
+                        put("@type", "phoneNumberAuthenticationSettings")
+                    },
+                )
             },
         )
     }

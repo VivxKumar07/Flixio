@@ -465,6 +465,52 @@ private fun PlaybackSettingsSection(
                         onClick = { showHoldToSpeedValueDialog = true },
                     )
                 }
+                if (!autoPlayPlayerSettings.externalPlayerEnabled) {
+                    val speedSettings by remember {
+                        FlixioSpecialsSettingsRepository.ensureLoaded()
+                        FlixioSpecialsSettingsRepository.settings
+                    }.collectAsStateWithLifecycle()
+                    var showMinSpeedDialog by remember { mutableStateOf(false) }
+                    var showMaxSpeedDialog by remember { mutableStateOf(false) }
+                    SettingsGroupDivider(isTablet = isTablet)
+                    SettingsNavigationRow(
+                        title = "Minimum Playback Speed",
+                        description = formatPlaybackSpeedLabel(speedSettings.playbackSpeedMin),
+                        isTablet = isTablet,
+                        onClick = { showMinSpeedDialog = true },
+                    )
+                    SettingsGroupDivider(isTablet = isTablet)
+                    SettingsNavigationRow(
+                        title = "Maximum Playback Speed",
+                        description = formatPlaybackSpeedLabel(speedSettings.playbackSpeedMax),
+                        isTablet = isTablet,
+                        onClick = { showMaxSpeedDialog = true },
+                    )
+                    if (showMinSpeedDialog) {
+                        SpeedBoundValueDialog(
+                            title = "Minimum Playback Speed",
+                            selectedSpeed = speedSettings.playbackSpeedMin,
+                            options = listOf(0.5f, 0.75f, 1.0f, 1.25f, 1.5f),
+                            onSpeedSelected = {
+                                FlixioSpecialsSettingsRepository.setPlaybackSpeedMin(it)
+                                showMinSpeedDialog = false
+                            },
+                            onDismiss = { showMinSpeedDialog = false },
+                        )
+                    }
+                    if (showMaxSpeedDialog) {
+                        SpeedBoundValueDialog(
+                            title = "Maximum Playback Speed",
+                            selectedSpeed = speedSettings.playbackSpeedMax,
+                            options = listOf(1.5f, 2.0f, 2.5f, 3.0f, 3.5f, 4.0f),
+                            onSpeedSelected = {
+                                FlixioSpecialsSettingsRepository.setPlaybackSpeedMax(it)
+                                showMaxSpeedDialog = false
+                            },
+                            onDismiss = { showMaxSpeedDialog = false },
+                        )
+                    }
+                }
             }
         }
 
@@ -593,6 +639,17 @@ private fun PlaybackSettingsSection(
                         shape = RoundedCornerShape(6.dp),
                         color = subtitleStyle.backgroundColor,
                     ) {
+                        val previewFontFamily = when (subtitleStyle.fontPreference) {
+                            SubtitleFontPreference.GOOGLE_SANS -> com.nuvio.app.core.ui.GoogleSansFontFamily
+                            SubtitleFontPreference.NETFLIX_SANS -> com.nuvio.app.core.ui.NetflixSansFontFamily
+                            SubtitleFontPreference.CURSIVE -> com.nuvio.app.core.ui.CursiveFontFamily
+                            SubtitleFontPreference.MANROPE -> com.nuvio.app.core.ui.RealManropeFontFamily
+                            SubtitleFontPreference.JETBRAINS_MONO -> com.nuvio.app.core.ui.JetBrainsMonoFontFamily
+                            SubtitleFontPreference.FLIXIO_ORIGINAL -> com.nuvio.app.core.ui.RealClashDisplayFontFamily
+                            SubtitleFontPreference.SANS_SERIF -> androidx.compose.ui.text.font.FontFamily.SansSerif
+                            SubtitleFontPreference.SERIF -> androidx.compose.ui.text.font.FontFamily.Serif
+                            else -> null
+                        }
                         Text(
                             text = when (subtitleStyle.textCase) {
                                 com.nuvio.app.features.player.SubtitleTextCase.UPPERCASE -> "Subtitle preview: The quick brown fox."
@@ -602,6 +659,7 @@ private fun PlaybackSettingsSection(
                                 com.nuvio.app.features.player.SubtitleTextCase.NORMAL -> "Subtitle preview: The quick brown fox."
                             },
                             color = subtitleStyle.textColor,
+                            fontFamily = previewFontFamily,
                             fontWeight = if (subtitleStyle.bold) FontWeight.Bold else FontWeight.Normal,
                             fontSize = androidx.compose.ui.unit.TextUnit(
                                 subtitleStyle.fontSizeSp.coerceIn(12, 32).toFloat(),
@@ -2490,6 +2548,76 @@ private fun <T> IosEnumSelectionDialog(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+            }
+        }
+    }
+}
+
+@Composable
+@OptIn(ExperimentalMaterial3Api::class)
+private fun SpeedBoundValueDialog(
+    title: String,
+    selectedSpeed: Float,
+    options: List<Float>,
+    onSpeedSelected: (Float) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    BasicAlertDialog(onDismissRequest = onDismiss) {
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(20.dp),
+            color = MaterialTheme.colorScheme.surface,
+        ) {
+            Column(
+                modifier = Modifier.padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    options.forEach { speed ->
+                        val isSelected = kotlin.math.abs(speed - selectedSpeed) < 0.01f
+                        Surface(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { onSpeedSelected(speed) },
+                            shape = RoundedCornerShape(12.dp),
+                            color = if (isSelected) {
+                                MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
+                            } else {
+                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
+                            },
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = formatPlaybackSpeedLabel(speed),
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                if (isSelected) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Check,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
     }

@@ -86,6 +86,7 @@ actual object CloudStreamRepository {
                         )
                     }
                     persist()
+                    com.nuvio.app.core.sync.ProfileSettingsSync.requestPush()
                     AddCloudStreamRepositoryResult.Success(repository)
                 },
                 onFailure = { error ->
@@ -155,6 +156,7 @@ actual object CloudStreamRepository {
             )
         }
         persist()
+        com.nuvio.app.core.sync.ProfileSettingsSync.requestPush()
     }
 
     actual suspend fun installPlugin(pluginId: String): CloudStreamInstallResult = installOrUpdate(pluginId)

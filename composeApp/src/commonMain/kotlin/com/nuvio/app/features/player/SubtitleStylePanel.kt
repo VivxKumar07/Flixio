@@ -170,9 +170,9 @@ fun SubtitleStylePanel(
                         SubtitleFontPreference.GOOGLE_SANS -> MaterialTheme.typography.labelLarge.copy(fontFamily = GoogleSansFontFamily, fontSize = 15.sp)
                         SubtitleFontPreference.NETFLIX_SANS -> MaterialTheme.typography.labelLarge.copy(fontFamily = NetflixSansFontFamily, fontSize = 15.sp)
                         SubtitleFontPreference.CURSIVE -> MaterialTheme.typography.labelLarge.copy(fontFamily = CursiveFontFamily, fontSize = 16.sp)
-                        SubtitleFontPreference.MANROPE -> MaterialTheme.typography.labelLarge.copy(fontFamily = ManropeFontFamily, fontSize = 15.sp)
+                        SubtitleFontPreference.MANROPE -> MaterialTheme.typography.labelLarge.copy(fontFamily = com.nuvio.app.core.ui.RealManropeFontFamily, fontSize = 15.sp)
                         SubtitleFontPreference.JETBRAINS_MONO -> MaterialTheme.typography.labelLarge.copy(fontFamily = JetBrainsMonoFontFamily, fontSize = 14.sp)
-                        SubtitleFontPreference.FLIXIO_ORIGINAL -> MaterialTheme.typography.labelLarge.copy(fontFamily = ClashDisplayFontFamily, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                        SubtitleFontPreference.FLIXIO_ORIGINAL -> MaterialTheme.typography.labelLarge.copy(fontFamily = com.nuvio.app.core.ui.RealClashDisplayFontFamily, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                         SubtitleFontPreference.SANS_SERIF -> MaterialTheme.typography.labelLarge.copy(fontFamily = FontFamily.SansSerif, fontSize = 15.sp)
                         SubtitleFontPreference.SERIF -> MaterialTheme.typography.labelLarge.copy(fontFamily = FontFamily.Serif, fontSize = 15.sp)
                         else -> MaterialTheme.typography.labelLarge.copy(fontSize = 15.sp)
@@ -304,22 +304,6 @@ fun SubtitleStylePanel(
                 )
                 SubtitleStyleStepper(
                     value = "${style.outlineWidth.coerceIn(1, 6)} px",
-                    onDecrease = {
-                        onStyleChanged(style.copy(outlineWidth = (style.outlineWidth - 1).coerceAtLeast(1)))
-                    },
-                    onIncrease = {
-                        onStyleChanged(style.copy(outlineWidth = (style.outlineWidth + 1).coerceAtMost(6)))
-                    },
-                )
-            }
-            if (style.outlineEnabled) {
-                Text(
-                    text = "Outline Width",
-                    color = Color.White.copy(alpha = 0.72f),
-                    style = MaterialTheme.typography.bodySmall,
-                )
-                SubtitleStyleStepper(
-                    value = "${style.outlineWidth}px",
                     onDecrease = {
                         onStyleChanged(style.copy(outlineWidth = (style.outlineWidth - 1).coerceAtLeast(1)))
                     },

@@ -210,66 +210,94 @@ private fun OttPlatformTile(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val shape = RoundedCornerShape(14.dp)
+    val tokens = MaterialTheme.nuvio
+    val shape = RoundedCornerShape(16.dp)
     Box(
         modifier = modifier
             .width(tileWidth)
             .height(tileHeight)
             .clip(shape)
-            .background(Color(0xFF14161D))
+            .background(
+                Brush.verticalGradient(
+                    colors = listOf(
+                        tokens.colors.surface,
+                        platform.brandColor.copy(alpha = 0.08f),
+                    ),
+                ),
+            )
             .border(
-                width = 0.75.dp,
-                color = Color.White.copy(alpha = 0.08f),
+                width = tokens.borders.hairline,
+                color = Color.White.copy(alpha = 0.10f),
                 shape = shape,
             )
-            .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        contentAlignment = Alignment.Center,
+            .clickable(onClick = onClick),
     ) {
-        val logo = ottPlatformLogo(platform.id)
-        if (logo != null) {
-            Image(
-                painter = logo,
-                contentDescription = platform.name,
-                contentScale = ContentScale.Fit,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(32.dp),
-            )
-        } else {
-            Column(
-                verticalArrangement = Arrangement.Center,
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .height(2.dp)
+                .background(
+                    Brush.horizontalGradient(
+                        colors = listOf(
+                            Color.Transparent,
+                            platform.brandColor.copy(alpha = 0.65f),
+                            Color.Transparent,
+                        ),
+                    ),
+                ),
+        )
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            val logo = ottPlatformLogo(platform.id)
+            if (logo != null) {
+                Image(
+                    painter = logo,
+                    contentDescription = platform.name,
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(32.dp),
+                )
+            } else {
+                Column(
+                    verticalArrangement = Arrangement.Center,
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(6.dp)
-                            .clip(CircleShape)
-                            .background(platform.brandColor),
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(6.dp)
+                                .clip(CircleShape)
+                                .background(platform.brandColor),
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = platform.tag.uppercase(),
+                            fontFamily = ManropeFontFamily,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 9.sp,
+                            letterSpacing = 0.8.sp,
+                            color = Color.White.copy(alpha = 0.65f),
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(4.dp))
+
                     Text(
-                        text = platform.tag.uppercase(),
-                        fontFamily = ManropeFontFamily,
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 9.sp,
-                        letterSpacing = 0.8.sp,
-                        color = Color.White.copy(alpha = 0.65f),
+                        text = platform.name,
+                        fontFamily = ClashDisplayFontFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 15.sp,
+                        color = Color.White,
+                        maxLines = 1,
                     )
                 }
-
-                Spacer(modifier = Modifier.height(4.dp))
-
-                Text(
-                    text = platform.name,
-                    fontFamily = ClashDisplayFontFamily,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 15.sp,
-                    color = Color.White,
-                    maxLines = 1,
-                )
             }
         }
     }

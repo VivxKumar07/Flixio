@@ -238,25 +238,12 @@ internal fun ContinueWatchingItem.isCloudLibraryContinueWatchingItem(): Boolean 
 internal fun AppLoadingContent(
     modifier: Modifier = Modifier,
 ) {
-    val accentColor = MaterialTheme.nuvio.colors.accent
     Box(
         modifier = modifier
             .fillMaxSize()
             .drawBehind {
                 // Pure black background #000000
                 drawRect(Color(0xFF000000))
-                // Subtle ambient lighting: theme-aware, soft diagonal diffusion from upper-left
-                drawRect(
-                    brush = Brush.radialGradient(
-                        colors = listOf(
-                            accentColor.copy(alpha = 0.09f),
-                            accentColor.copy(alpha = 0.02f),
-                            Color.Transparent,
-                        ),
-                        center = Offset(size.width * 0.06f, size.height * 0.06f),
-                        radius = size.maxDimension * 0.70f,
-                    ),
-                )
             },
         contentAlignment = Alignment.Center,
     ) {

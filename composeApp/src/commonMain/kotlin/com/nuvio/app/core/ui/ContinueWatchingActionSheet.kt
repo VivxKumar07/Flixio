@@ -9,7 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CheckCircleOutline
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.PlayArrow
@@ -79,8 +79,8 @@ fun NuvioContinueWatchingActionSheet(
                 .padding(bottom = nuvioSafeBottomPadding(tokens.spacing.screenHorizontal)),
         ) {
             ContinueWatchingSheetHeader(item = item)
+            NuvioBottomSheetDivider()
             if (showDetailsOption) {
-                NuvioBottomSheetDivider()
                 NuvioBottomSheetActionRow(
                     icon = Icons.Default.Info,
                     title = stringResource(Res.string.cw_action_go_to_details),
@@ -88,7 +88,6 @@ fun NuvioContinueWatchingActionSheet(
                 )
             }
             if (showManualPlayOption && onPlayManually != null) {
-                NuvioBottomSheetDivider()
                 NuvioBottomSheetActionRow(
                     icon = Icons.Default.PlayArrow,
                     title = stringResource(Res.string.play_manually),
@@ -96,7 +95,6 @@ fun NuvioContinueWatchingActionSheet(
                 )
             }
             if (!item.isNextUp && onStartFromBeginning != null) {
-                NuvioBottomSheetDivider()
                 NuvioBottomSheetActionRow(
                     icon = Icons.Default.Replay,
                     title = stringResource(Res.string.cw_action_start_from_beginning),
@@ -104,14 +102,12 @@ fun NuvioContinueWatchingActionSheet(
                 )
             }
             if (onMarkWatched != null) {
-                NuvioBottomSheetDivider()
                 NuvioBottomSheetActionRow(
-                    icon = Icons.Default.CheckCircleOutline,
+                    icon = Icons.Default.CheckCircle,
                     title = stringResource(Res.string.hero_mark_watched),
                     onClick = { dismissAfter(onMarkWatched) },
                 )
             }
-            NuvioBottomSheetDivider()
             NuvioBottomSheetActionRow(
                 icon = Icons.Default.DeleteOutline,
                 title = stringResource(Res.string.cw_action_remove),

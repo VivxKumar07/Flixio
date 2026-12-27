@@ -956,8 +956,8 @@ fun HomeScreen(
         if (upcomingItems.isNotEmpty()) {
             val todayDate = CurrentDateProvider.todayIsoDate()
             val filteredUpcoming = upcomingItems.filter { item ->
-                val releaseDate = item.releaseDate ?: ""
-                releaseDate.isBlank() || releaseDate >= todayDate
+                val releaseDate = item.releaseDate?.trim().orEmpty()
+                releaseDate.isNotEmpty() && releaseDate > todayDate
             }
             tmdbUpcomingList = filteredUpcoming.map { item ->
                 val title = item.title ?: item.name ?: "Upcoming"
@@ -1059,48 +1059,26 @@ fun HomeScreen(
         isAnyHomeLoading
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
-        // Feather-styled theme light spreading from the top-left corner of the screen:
-        // three stacked radial falloffs that dissolve to fully transparent long before
-        // any screen edge is reached — no rectangle, no box, no visible boundary.
         val flixioSettings by FlixioSpecialsSettingsRepository.settings.collectAsStateWithLifecycle()
-        val cornerAccent = MaterialTheme.nuvio.colors.accent
         var heroDominantColor by remember { mutableStateOf(Color.Transparent) }
         val heroSpreadColor = if (homeSettingsUiState.heroDominantColorSpreading) heroDominantColor else Color.Transparent
+        com.nuvio.app.core.ui.FlixioAmbientWallpaper(
+            accent = MaterialTheme.nuvio.colors.accent,
+            dominantColor = heroSpreadColor,
+            modifier = Modifier.matchParentSize(),
+        )
         Box(
             modifier = Modifier
                 .matchParentSize()
                 .drawBehind {
-                    if (!flixioSettings.disableTopLeftLightSpreading) {
-                        fun cornerGlow(radiusFactor: Float, alpha: Float) {
-                            drawRect(
-                                brush = Brush.radialGradient(
-                                    colors = listOf(
-                                        cornerAccent.copy(alpha = alpha),
-                                        cornerAccent.copy(alpha = alpha * 0.55f),
-                                        cornerAccent.copy(alpha = alpha * 0.20f),
-                                        Color.Transparent,
-                                    ),
-                                    center = Offset(0f, 0f),
-                                    radius = size.maxDimension * radiusFactor,
-                                ),
-                            )
-                        }
-                        cornerGlow(radiusFactor = 1.25f, alpha = 0.095f)
-                        cornerGlow(radiusFactor = 0.85f, alpha = 0.125f)
-                        cornerGlow(radiusFactor = 0.45f, alpha = 0.16f)
-                    }
-
                     if (heroSpreadColor != Color.Transparent) {
+                        // Broad vertical + radial wash spreading the hero card dominant color down the home screen
                         drawRect(
-                            brush = Brush.radialGradient(
-                                colors = listOf(
-                                    heroSpreadColor.copy(alpha = 0.22f),
-                                    heroSpreadColor.copy(alpha = 0.11f),
-                                    heroSpreadColor.copy(alpha = 0.03f),
-                                    Color.Transparent,
-                                ),
-                                center = Offset(size.width * 0.5f, size.height * 0.22f),
-                                radius = size.width * 0.85f,
+                            brush = Brush.verticalGradient(
+                                0.0f to heroSpreadColor.copy(alpha = 0.28f),
+                                0.35f to heroSpreadColor.copy(alpha = 0.14f),
+                                0.70f to heroSpreadColor.copy(alpha = 0.045f),
+                                1.0f to Color.Transparent,
                             ),
                         )
                     }
@@ -1162,7 +1140,7 @@ fun HomeScreen(
                                 .fillMaxWidth()
                                 .windowInsetsPadding(WindowInsets.statusBars)
                                 .padding(horizontal = homeSectionPadding)
-                                .padding(top = 12.dp, bottom = 0.dp),
+                                .padding(top = 14.dp, bottom = 10.dp),
                         )
                     }
                 }

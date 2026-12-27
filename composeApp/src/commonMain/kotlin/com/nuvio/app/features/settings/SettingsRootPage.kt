@@ -7,18 +7,18 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AccountCircle
+import androidx.compose.material.icons.filled.Explore
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Link
+import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.People
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CloudDownload
-import androidx.compose.material.icons.rounded.Extension
 import androidx.compose.material.icons.rounded.Favorite
-import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.Notifications
-import androidx.compose.material.icons.rounded.Palette
-import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -26,10 +26,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.nuvio.app.core.build.AppVersionConfig
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
 
+/**
+ * Root Settings screen layout mirroring official Nuvio Mobile:
+ * Clean grouped rounded cards (You, Look, Watch, Services, System)
+ * with no uppercase section labels above the cards and tinted borderless icon chips.
+ */
 internal fun LazyListScope.settingsRootContent(
     isTablet: Boolean,
     onFlixioSpecialsClick: () -> Unit = {},
@@ -52,95 +56,102 @@ internal fun LazyListScope.settingsRootContent(
     showAdvancedSection: Boolean = true,
     showSupportersContributorsPage: Boolean = true,
 ) {
+    // 1. You (Account, Switch Profile)
     if (showAccountSection) {
-        item {
-            SettingsSection(
-                title = stringResource(Res.string.compose_settings_root_account_section),
-                isTablet = isTablet,
-            ) {
-                SettingsGroup(isTablet = isTablet) {
+        item(key = "settings_group_you") {
+            SettingsGroup(isTablet = isTablet) {
+                SettingsNavigationRow(
+                    title = stringResource(Res.string.compose_settings_page_account),
+                    description = stringResource(Res.string.compose_settings_root_account_description),
+                    icon = Icons.Default.Person,
+                    isTablet = isTablet,
+                    onClick = onAccountClick,
+                )
+                if (onSwitchProfileClick != null) {
+                    SettingsGroupDivider(isTablet = isTablet)
                     SettingsNavigationRow(
                         title = stringResource(Res.string.compose_settings_root_switch_profile_title),
                         description = stringResource(Res.string.compose_settings_root_switch_profile_description),
-                        icon = Icons.Rounded.Person,
+                        icon = Icons.Default.People,
                         isTablet = isTablet,
-                        onClick = { onSwitchProfileClick?.invoke() ?: onAccountClick() },
-                    )
-                    SettingsGroupDivider(isTablet = isTablet)
-                    SettingsNavigationRow(
-                        title = stringResource(Res.string.compose_settings_page_account),
-                        description = stringResource(Res.string.compose_settings_root_account_description),
-                        icon = Icons.Rounded.AccountCircle,
-                        isTablet = isTablet,
-                        onClick = onAccountClick,
-                    )
-                    SettingsGroupDivider(isTablet = isTablet)
-                    SettingsNavigationRow(
-                        title = stringResource(Res.string.compose_settings_page_tracking),
-                        description = stringResource(Res.string.compose_settings_root_tracking_description),
-                        icon = Icons.Rounded.Sync,
-                        isTablet = isTablet,
-                        onClick = onTrackingClick,
+                        onClick = onSwitchProfileClick,
                     )
                 }
             }
         }
     }
-    item {
-        SettingsSection(
-            title = "Flixio",
-            isTablet = isTablet,
-        ) {
+
+    // 2. Look (Layout/Appearance, Flixio Specials)
+    if (showGeneralSection) {
+        item(key = "settings_group_look") {
             SettingsGroup(isTablet = isTablet) {
                 SettingsNavigationRow(
-                    title = "Flixio Specials",
-                    description = "Exclusive toggles, Live TV, pinned sources, player overlay & backup tools",
+                    title = stringResource(Res.string.compose_settings_page_appearance),
+                    description = stringResource(Res.string.compose_settings_root_appearance_description),
+                    icon = Icons.Default.Palette,
+                    isTablet = isTablet,
+                    onClick = onAppearanceClick,
+                )
+                SettingsGroupDivider(isTablet = isTablet)
+                SettingsNavigationRow(
+                    title = stringResource(Res.string.compose_settings_page_flixio_specials),
+                    description = "Live TV, hero styles, pinned sources, overlay & backups",
                     icon = Icons.Rounded.AutoAwesome,
                     isTablet = isTablet,
                     onClick = onFlixioSpecialsClick,
                 )
             }
         }
+
+        // 3. Watch (Content & Discovery, Playback)
+        item(key = "settings_group_watch") {
+            SettingsGroup(isTablet = isTablet) {
+                SettingsNavigationRow(
+                    title = stringResource(Res.string.compose_settings_page_content_discovery),
+                    description = stringResource(Res.string.compose_settings_root_content_discovery_description),
+                    icon = Icons.Default.Explore,
+                    isTablet = isTablet,
+                    onClick = onContentDiscoveryClick,
+                )
+                SettingsGroupDivider(isTablet = isTablet)
+                SettingsNavigationRow(
+                    title = stringResource(Res.string.compose_settings_page_playback),
+                    description = stringResource(Res.string.settings_playback_subtitle),
+                    icon = Icons.Rounded.PlayArrow,
+                    isTablet = isTablet,
+                    onClick = onPlaybackClick,
+                )
+            }
+        }
+
+        // 4. Services (Integrations, Tracking)
+        item(key = "settings_group_services") {
+            SettingsGroup(isTablet = isTablet) {
+                SettingsNavigationRow(
+                    title = stringResource(Res.string.compose_settings_page_integrations),
+                    description = stringResource(Res.string.compose_settings_root_integrations_description),
+                    icon = Icons.Default.Link,
+                    isTablet = isTablet,
+                    onClick = onIntegrationsClick,
+                )
+                SettingsGroupDivider(isTablet = isTablet)
+                SettingsNavigationRow(
+                    title = stringResource(Res.string.compose_settings_page_tracking),
+                    description = stringResource(Res.string.compose_settings_root_tracking_description),
+                    icon = Icons.Default.Sync,
+                    isTablet = isTablet,
+                    onClick = onTrackingClick,
+                )
+            }
+        }
     }
-    if (showGeneralSection) {
-        item {
-            SettingsSection(
-                title = stringResource(Res.string.compose_settings_root_general_section),
-                isTablet = isTablet,
-            ) {
-                SettingsGroup(isTablet = isTablet) {
-                    SettingsNavigationRow(
-                        title = stringResource(Res.string.compose_settings_page_appearance),
-                        description = stringResource(Res.string.compose_settings_root_appearance_description),
-                        icon = Icons.Rounded.Palette,
-                        isTablet = isTablet,
-                        onClick = onAppearanceClick,
-                    )
-                    SettingsGroupDivider(isTablet = isTablet)
-                    SettingsNavigationRow(
-                        title = stringResource(Res.string.compose_settings_page_content_discovery),
-                        description = stringResource(Res.string.compose_settings_root_content_discovery_description),
-                        icon = Icons.Rounded.Extension,
-                        isTablet = isTablet,
-                        onClick = onContentDiscoveryClick,
-                    )
-                    SettingsGroupDivider(isTablet = isTablet)
-                    SettingsNavigationRow(
-                        title = stringResource(Res.string.compose_settings_page_playback),
-                        description = stringResource(Res.string.settings_playback_subtitle),
-                        icon = Icons.Rounded.PlayArrow,
-                        isTablet = isTablet,
-                        onClick = onPlaybackClick,
-                    )
-                    SettingsGroupDivider(isTablet = isTablet)
-                    SettingsNavigationRow(
-                        title = stringResource(Res.string.compose_settings_page_integrations),
-                        description = stringResource(Res.string.compose_settings_root_integrations_description),
-                        icon = Icons.Rounded.Link,
-                        isTablet = isTablet,
-                        onClick = onIntegrationsClick,
-                    )
-                    SettingsGroupDivider(isTablet = isTablet)
+
+    // 5. System (Notifications, Advanced, About/Licenses/Updates)
+    if (showGeneralSection || showAdvancedSection || showAboutSection) {
+        item(key = "settings_group_system") {
+            SettingsGroup(isTablet = isTablet) {
+                var needsDivider = false
+                if (showGeneralSection) {
                     SettingsNavigationRow(
                         title = stringResource(Res.string.compose_settings_page_notifications),
                         description = stringResource(Res.string.compose_settings_root_notifications_description),
@@ -148,18 +159,22 @@ internal fun LazyListScope.settingsRootContent(
                         isTablet = isTablet,
                         onClick = onNotificationsClick,
                     )
+                    needsDivider = true
                 }
-            }
-        }
-    }
-    if (showAboutSection) {
-        item {
-            SettingsSection(
-                title = stringResource(Res.string.compose_settings_root_about_section),
-                isTablet = isTablet,
-            ) {
-                SettingsGroup(isTablet = isTablet) {
+                if (showAdvancedSection) {
+                    if (needsDivider) SettingsGroupDivider(isTablet = isTablet)
+                    SettingsNavigationRow(
+                        title = stringResource(Res.string.compose_settings_page_advanced),
+                        description = stringResource(Res.string.compose_settings_root_advanced_description),
+                        icon = Icons.Rounded.Tune,
+                        isTablet = isTablet,
+                        onClick = onAdvancedClick,
+                    )
+                    needsDivider = true
+                }
+                if (showAboutSection) {
                     if (showSupportersContributorsPage) {
+                        if (needsDivider) SettingsGroupDivider(isTablet = isTablet)
                         SettingsNavigationRow(
                             title = stringResource(Res.string.compose_settings_page_supporters_contributors),
                             description = stringResource(Res.string.about_supporters_contributors_subtitle),
@@ -168,12 +183,13 @@ internal fun LazyListScope.settingsRootContent(
                             isTablet = isTablet,
                             onClick = {},
                         )
-                        SettingsGroupDivider(isTablet = isTablet)
+                        needsDivider = true
                     }
+                    if (needsDivider) SettingsGroupDivider(isTablet = isTablet)
                     SettingsNavigationRow(
                         title = stringResource(Res.string.compose_settings_page_licenses_attributions),
                         description = stringResource(Res.string.about_licenses_attributions_subtitle),
-                        icon = Icons.Rounded.Info,
+                        icon = Icons.Default.Info,
                         isTablet = isTablet,
                         onClick = onLicensesAttributionsClick,
                     )
@@ -191,26 +207,8 @@ internal fun LazyListScope.settingsRootContent(
             }
         }
     }
-    if (showAdvancedSection) {
-        item {
-            SettingsSection(
-                title = stringResource(Res.string.compose_settings_root_advanced_section),
-                isTablet = isTablet,
-            ) {
-                SettingsGroup(isTablet = isTablet) {
-                    SettingsNavigationRow(
-                        title = stringResource(Res.string.compose_settings_page_advanced),
-                        description = stringResource(Res.string.compose_settings_root_advanced_description),
-                        icon = Icons.Rounded.Tune,
-                        isTablet = isTablet,
-                        onClick = onAdvancedClick,
-                    )
-                }
-            }
-        }
-    }
 
-    item {
+    item(key = "settings_footer") {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -220,9 +218,7 @@ internal fun LazyListScope.settingsRootContent(
                 height = if (isTablet) 30.dp else 26.dp,
                 modifier = Modifier.align(Alignment.CenterHorizontally),
             )
-            Spacer(
-                modifier = Modifier.height(if (isTablet) 10.dp else 8.dp),
-            )
+            Spacer(modifier = Modifier.height(if (isTablet) 10.dp else 8.dp))
             Text(
                 text = stringResource(Res.string.compose_about_made_with),
                 modifier = Modifier.fillMaxWidth(),

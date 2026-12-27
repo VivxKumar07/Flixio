@@ -72,13 +72,14 @@ private fun SettingsCard(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val tokens = MaterialTheme.nuvio
     Surface(
         modifier = modifier.fillMaxWidth(),
-        color = Color.White.copy(alpha = 0.045f),
-        shape = if (isTablet) RoundedCornerShape(22.dp) else RoundedCornerShape(18.dp),
+        color = tokens.colors.surface,
+        shape = tokens.shapes.card,
         border = BorderStroke(
-            0.85.dp,
-            Color.White.copy(alpha = 0.09f),
+            tokens.borders.hairline,
+            tokens.colors.borderSubtle,
         ),
     ) {
         Column(content = content)
@@ -101,10 +102,13 @@ internal fun SettingsGroup(
 
 @Composable
 internal fun SettingsGroupDivider(isTablet: Boolean) {
+    val tokens = MaterialTheme.nuvio
     HorizontalDivider(
-        modifier = Modifier.padding(start = if (isTablet) 78.dp else 66.dp),
-        thickness = 0.65.dp,
-        color = Color.White.copy(alpha = 0.06f),
+        modifier = Modifier.padding(
+            start = if (isTablet) NuvioTokens.Space.s80 - NuvioTokens.Space.s2 else NuvioTokens.Space.s64 + NuvioTokens.Space.s2,
+        ),
+        thickness = tokens.borders.hairline,
+        color = tokens.colors.borderSubtle,
     )
 }
 
@@ -209,7 +213,9 @@ internal fun SettingsSection(
     val tokens = MaterialTheme.nuvio
     Column {
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = NuvioTokens.Radius.card),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -260,9 +266,8 @@ internal fun SettingsNavigationRow(
             if (icon != null || iconPainter != null) {
                 Surface(
                     modifier = Modifier.size(iconSize),
-                    color = Color.White.copy(alpha = 0.08f),
-                    shape = RoundedCornerShape(12.dp),
-                    border = BorderStroke(0.75.dp, Color.White.copy(alpha = 0.12f)),
+                    color = tokens.colors.accent.copy(alpha = tokens.opacity.pressed),
+                    shape = tokens.shapes.compactCard,
                 ) {
                     Row(
                         modifier = Modifier.fillMaxSize(),
@@ -280,7 +285,7 @@ internal fun SettingsNavigationRow(
                             Icon(
                                 imageVector = icon,
                                 contentDescription = null,
-                                tint = if (enabled) tokens.colors.accent else tokens.colors.textMuted,
+                                tint = tokens.colors.accent,
                             )
                         }
                     }

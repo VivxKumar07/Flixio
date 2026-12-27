@@ -60,7 +60,7 @@ object NuvioTokens {
         val card = xxl
         val compactCard = lg
         val sheet = xxl
-        val dialog = xxl
+        val dialog = Space.s28
         val button = xl
         val chip = full
         val poster = lg
@@ -158,10 +158,10 @@ object NuvioTokens {
 
     object LetterSpacing {
         val none = 0.sp
-        val body = 0.3.sp
-        val title = 0.4.sp
-        val pageDisplay = (-0.5).sp
-        val headline = (-0.2).sp
+        val body = 0.sp
+        val title = 0.sp
+        val pageDisplay = (-1.2).sp
+        val headline = (-0.8).sp
         val label = 0.8.sp
     }
 

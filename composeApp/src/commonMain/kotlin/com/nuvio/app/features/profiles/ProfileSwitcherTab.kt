@@ -244,7 +244,7 @@ fun ProfileSwitcherTab(
                 profile = activeProfile,
                 avatars = avatars,
                 selected = selected,
-                size = if (selected) 22 else 48,
+                size = 28,
             )
         }
 
@@ -768,37 +768,35 @@ fun ActiveProfileMiniAvatar(
     val avatarItem = remember(profile.avatarId, avatars) {
         profile.avatarId?.let { id -> avatars.find { it.id == id } }
     }
-    val avatarImageUrl = remember(profile.avatarUrl, avatarItem) {
+    val avatarImageUrl = remember(profile.avatarId, profile.avatarUrl, avatarItem) {
         profileAvatarImageUrl(profile, avatarItem)
     }
 
-    val isAaaaAvatar = remember(profile.avatarId, avatarItem?.id, avatarItem?.displayName, profile.name) {
-        val id = profile.avatarId ?: avatarItem?.id ?: ""
-        val name = avatarItem?.displayName ?: ""
-        id.startsWith("AAAA", ignoreCase = true) ||
-            name.startsWith("AAAA", ignoreCase = true) ||
-            profile.name.startsWith("AAAA", ignoreCase = true)
+    val borderColor = if (selected) {
+        tokens.colors.borderSelected
+    } else {
+        avatarColor.copy(alpha = 0.5f)
     }
-    val avatarShape = if (isAaaaAvatar) RoundedCornerShape(if (size > 30) (size * 0.28f).dp else 6.dp) else CircleShape
 
     Box(
         modifier = Modifier
             .size(size.dp)
-            .clip(avatarShape)
+            .clip(tokens.shapes.avatar)
             .background(
                 if (avatarImageUrl != null) {
                     avatarItem?.bgColor?.let { parseHexColor(it) } ?: avatarColor
                 } else {
                     avatarColor.copy(alpha = 0.15f)
                 },
-            ),
+            )
+            .border(tokens.borders.thin + NuvioTokens.Space.hairline, borderColor, tokens.shapes.avatar),
         contentAlignment = Alignment.Center,
     ) {
         if (avatarImageUrl != null) {
             AsyncImage(
                 model = avatarImageUrl,
                 contentDescription = profile.name,
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.size(size.dp).clip(tokens.shapes.avatar),
                 contentScale = ContentScale.Crop,
             )
         } else if (profile.name.isNotBlank()) {

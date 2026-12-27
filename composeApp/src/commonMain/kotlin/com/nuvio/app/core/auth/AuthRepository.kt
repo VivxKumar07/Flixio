@@ -198,6 +198,24 @@ object AuthRepository {
         }
     }
 
+    suspend fun sendPasswordResetEmail(email: String): Result<Unit> = runCatching {
+        _error.value = null
+        val config = ServerConfigurationRepository.active.value
+        if (config.backendUrl.isBlank()) {
+            val message = "Authentication server is not configured."
+            _error.value = message
+            error(message)
+        }
+        SupabaseProvider.client.auth.resetPasswordForEmail(email = email.trim())
+    }.onFailure { e ->
+        log.e(e) { "Password reset email failed" }
+        if (_error.value == null) {
+            _error.value = e.safeAuthErrorDescription()
+                ?: e.message?.takeIf { it.isNotBlank() }
+                ?: "Could not send password reset email. Please try again."
+        }
+    }
+
     suspend fun signInWithGoogle(): Result<Unit> = runCatching {
         _error.value = null
         AuthStorage.clearAnonymousUserId()

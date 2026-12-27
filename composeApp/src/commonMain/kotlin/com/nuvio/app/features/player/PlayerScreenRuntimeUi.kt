@@ -148,6 +148,16 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi() {
     ) {
         val playerSurfaceSourceUrl = if (isP2pPlaybackActive) p2pResolvedSourceUrl else activeSourceUrl
         val initialPositionRequestKey = currentInitialPositionRequestKey()
+        val preferredAutoEngine = resolveAutoPlaybackEngine(
+            playbackEngineSetting = playerSettingsUiState.androidPlaybackEngine,
+            videoId = videoId,
+            streamFilename = activeTorrentFilename,
+            streamName = activeStreamTitle,
+            streamDescription = activeStreamSubtitle,
+            contentTitle = title,
+            genres = metaUiState.meta?.genres.orEmpty(),
+            country = metaUiState.meta?.country,
+        )
         if (playerSurfaceSourceUrl != null) {
             PlatformPlayerSurface(
                 sourceUrl = playerSurfaceSourceUrl,
@@ -161,6 +171,7 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi() {
                 initialPositionMs = activeInitialPositionMs.takeIf { it > 0L },
                 initialPositionRequestKey = initialPositionRequestKey,
                 resizeMode = resizeMode,
+                preferredAutoEngine = preferredAutoEngine,
                 onInitialPositionHandled = { key, handled ->
                     if (key == currentInitialPositionRequestKey()) {
                         initialSeekApplied = handled

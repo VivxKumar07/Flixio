@@ -873,26 +873,6 @@ private fun FlatNuvioHeroCarousel(
                     }
                 }
 
-                if (!layout.isTablet) {
-                    Spacer(modifier = Modifier.height(14.dp))
-                    Surface(
-                        modifier = Modifier
-                            .clickable(enabled = onItemClick != null) {
-                                onItemClick?.invoke(currentItem)
-                            },
-                        color = Color(0xFFF3F4F6),
-                        contentColor = Color(0xFF0E1015),
-                        shape = RoundedCornerShape(12.dp),
-                    ) {
-                        Text(
-                            text = stringResource(Res.string.home_view_details),
-                            modifier = Modifier.padding(horizontal = 24.dp, vertical = 10.dp),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Medium,
-                        )
-                    }
-                }
-
                 if (items.size > 1) {
                     Spacer(modifier = Modifier.height(if (layout.isTablet) 14.dp else 12.dp))
                     Row(

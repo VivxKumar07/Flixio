@@ -9,6 +9,10 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import nuvio.composeapp.generated.resources.Res
+import nuvio.composeapp.generated.resources.clash_display_bold
+import nuvio.composeapp.generated.resources.clash_display_medium
+import nuvio.composeapp.generated.resources.clash_display_regular
+import nuvio.composeapp.generated.resources.clash_display_semibold
 import nuvio.composeapp.generated.resources.cursive
 import nuvio.composeapp.generated.resources.google_sans
 import nuvio.composeapp.generated.resources.jetbrains_sans_bold
@@ -16,29 +20,62 @@ import nuvio.composeapp.generated.resources.jetbrains_sans_regular
 import nuvio.composeapp.generated.resources.jetbrains_sans_semibold
 import nuvio.composeapp.generated.resources.manrope
 import nuvio.composeapp.generated.resources.netflix_sans
-import nuvio.composeapp.generated.resources.plus_jakarta_sans
+import nuvio.composeapp.generated.resources.outfit_bold
+import nuvio.composeapp.generated.resources.outfit_extrabold
+import nuvio.composeapp.generated.resources.outfit_medium
+import nuvio.composeapp.generated.resources.outfit_regular
+import nuvio.composeapp.generated.resources.outfit_semibold
 import org.jetbrains.compose.resources.Font
 
-private var cachedHeadingFontFamily: FontFamily? = null
-private var cachedBodyFontFamily: FontFamily? = null
+private var cachedOutfitFontFamily: FontFamily? = null
 
 /**
- * Plus Jakarta Sans font family - primary display and heading font for Flixio.
+ * Outfit font family - sleek, geometric, cinema-grade primary display & UI font for Flixio.
+ * Backed by 5 genuine static TTF weights (Regular 400 -> ExtraBold 800).
+ */
+val OutfitFontFamily: FontFamily
+    @Composable
+    get() {
+        val cached = cachedOutfitFontFamily
+        if (cached != null) return cached
+        val created = FontFamily(
+            Font(Res.font.outfit_regular, FontWeight.Normal, FontStyle.Normal),
+            Font(Res.font.outfit_medium, FontWeight.Medium, FontStyle.Normal),
+            Font(Res.font.outfit_semibold, FontWeight.SemiBold, FontStyle.Normal),
+            Font(Res.font.outfit_bold, FontWeight.Bold, FontStyle.Normal),
+            Font(Res.font.outfit_extrabold, FontWeight.ExtraBold, FontStyle.Normal),
+        )
+        cachedOutfitFontFamily = created
+        return created
+    }
+
+/**
+ * Genuine bundled subtitle/preview font families (always backed by their real TTF files).
+ */
+val RealClashDisplayFontFamily: FontFamily
+    @Composable
+    get() = FontFamily(
+        Font(Res.font.clash_display_regular, FontWeight.Normal, FontStyle.Normal),
+        Font(Res.font.clash_display_medium, FontWeight.Medium, FontStyle.Normal),
+        Font(Res.font.clash_display_semibold, FontWeight.SemiBold, FontStyle.Normal),
+        Font(Res.font.clash_display_bold, FontWeight.Bold, FontStyle.Normal),
+    )
+
+val RealManropeFontFamily: FontFamily
+    @Composable
+    get() = FontFamily(
+        Font(Res.font.manrope, FontWeight.Normal, FontStyle.Normal),
+        Font(Res.font.manrope, FontWeight.Medium, FontStyle.Normal),
+        Font(Res.font.manrope, FontWeight.SemiBold, FontStyle.Normal),
+        Font(Res.font.manrope, FontWeight.Bold, FontStyle.Normal),
+    )
+
+/**
+ * Primary display and heading font family.
  */
 val HeadingFontFamily: FontFamily
     @Composable
-    get() {
-        val cached = cachedHeadingFontFamily
-        if (cached != null) return cached
-        val created = FontFamily(
-            Font(Res.font.plus_jakarta_sans, FontWeight.Bold, FontStyle.Normal),
-            Font(Res.font.plus_jakarta_sans, FontWeight.SemiBold, FontStyle.Normal),
-            Font(Res.font.plus_jakarta_sans, FontWeight.Medium, FontStyle.Normal),
-            Font(Res.font.plus_jakarta_sans, FontWeight.Normal, FontStyle.Normal),
-        )
-        cachedHeadingFontFamily = created
-        return created
-    }
+    get() = OutfitFontFamily
 
 /**
  * Backward compatibility alias for [HeadingFontFamily].
@@ -48,22 +85,11 @@ val ClashDisplayFontFamily: FontFamily
     get() = HeadingFontFamily
 
 /**
- * Manrope font family - secondary / body typography family for UI, descriptions, metadata, and controls.
+ * Backward compatibility alias for body typography family.
  */
 val ManropeFontFamily: FontFamily
     @Composable
-    get() {
-        val cached = cachedBodyFontFamily
-        if (cached != null) return cached
-        val created = FontFamily(
-            Font(Res.font.manrope, FontWeight.Normal, FontStyle.Normal),
-            Font(Res.font.manrope, FontWeight.Medium, FontStyle.Normal),
-            Font(Res.font.manrope, FontWeight.SemiBold, FontStyle.Normal),
-            Font(Res.font.manrope, FontWeight.Bold, FontStyle.Normal),
-        )
-        cachedBodyFontFamily = created
-        return created
-    }
+    get() = OutfitFontFamily
 
 val GoogleSansFontFamily: FontFamily
     @Composable
@@ -91,105 +117,99 @@ val JetBrainsMonoFontFamily: FontFamily
  */
 val BodyFontFamily: FontFamily
     @Composable
-    get() = ManropeFontFamily
+    get() = OutfitFontFamily
 
 /**
  * Single source of truth for the application's primary brand font family.
  */
 val AppFontFamily: FontFamily
     @Composable
-    get() = ClashDisplayFontFamily
+    get() = OutfitFontFamily
 
 /**
- * Centralized Flixio Material 3 Typography scale.
- * Major headings and prominent titles use Clash Display; body and metadata use BodyFontFamily.
+ * Centralized Flixio Material 3 Typography scale powered by Outfit.
  */
 val FlixioTypography: Typography
     @Composable
     get() = Typography(
         displayLarge = TextStyle(
-            fontFamily = ClashDisplayFontFamily,
+            fontFamily = OutfitFontFamily,
             fontSize = NuvioTokens.Type.pageDisplay,
             lineHeight = NuvioTokens.LineHeight.pageDisplay,
             fontWeight = FontWeight.Bold,
-            letterSpacing = NuvioTokens.LetterSpacing.pageDisplay,
+            letterSpacing = (-1.0).sp,
         ),
         displayMedium = TextStyle(
-            fontFamily = ClashDisplayFontFamily,
+            fontFamily = OutfitFontFamily,
             fontSize = NuvioTokens.Type.displayMd,
             lineHeight = NuvioTokens.LineHeight.displayMd,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = NuvioTokens.LetterSpacing.pageDisplay,
+            fontWeight = FontWeight.ExtraBold,
+            letterSpacing = (-1.2).sp,
         ),
         displaySmall = TextStyle(
-            fontFamily = ClashDisplayFontFamily,
+            fontFamily = OutfitFontFamily,
             fontSize = NuvioTokens.Type.displaySm,
             lineHeight = NuvioTokens.LineHeight.displaySm,
             fontWeight = FontWeight.Bold,
-            letterSpacing = NuvioTokens.LetterSpacing.headline,
+            letterSpacing = (-0.8).sp,
         ),
         headlineLarge = TextStyle(
-            fontFamily = ClashDisplayFontFamily,
+            fontFamily = OutfitFontFamily,
             fontSize = NuvioTokens.Type.headline,
             lineHeight = NuvioTokens.LineHeight.headline,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = NuvioTokens.LetterSpacing.headline,
+            fontWeight = FontWeight.SemiBold,
+            letterSpacing = (-0.6).sp,
         ),
         headlineMedium = TextStyle(
-            fontFamily = ClashDisplayFontFamily,
+            fontFamily = OutfitFontFamily,
             fontSize = 24.sp,
             lineHeight = 30.sp,
-            fontWeight = FontWeight.Bold,
+            fontWeight = FontWeight.SemiBold,
             letterSpacing = (-0.4).sp,
         ),
         headlineSmall = TextStyle(
-            fontFamily = ClashDisplayFontFamily,
+            fontFamily = OutfitFontFamily,
             fontSize = 20.sp,
             lineHeight = 26.sp,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = (-0.3).sp,
+            fontWeight = FontWeight.SemiBold,
+            letterSpacing = (-0.25).sp,
         ),
         titleLarge = TextStyle(
-            fontFamily = ClashDisplayFontFamily,
-            fontSize = 20.sp,
+            fontFamily = OutfitFontFamily,
+            fontSize = NuvioTokens.Type.titleSm,
             lineHeight = NuvioTokens.LineHeight.materialTitleLarge,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = (-0.3).sp,
+            fontWeight = FontWeight.SemiBold,
         ),
         titleMedium = TextStyle(
-            fontFamily = ClashDisplayFontFamily,
+            fontFamily = OutfitFontFamily,
             fontSize = NuvioTokens.Type.bodyLg,
             lineHeight = NuvioTokens.LineHeight.bodyMd,
             fontWeight = FontWeight.SemiBold,
-            letterSpacing = NuvioTokens.LetterSpacing.title,
         ),
         bodyLarge = TextStyle(
-            fontFamily = BodyFontFamily,
+            fontFamily = OutfitFontFamily,
             fontSize = NuvioTokens.Type.bodyApp,
             lineHeight = NuvioTokens.LineHeight.bodyApp,
             fontWeight = FontWeight.Normal,
-            letterSpacing = NuvioTokens.LetterSpacing.body,
         ),
         bodyMedium = TextStyle(
-            fontFamily = BodyFontFamily,
+            fontFamily = OutfitFontFamily,
             fontSize = NuvioTokens.Type.bodyMd,
             lineHeight = NuvioTokens.LineHeight.bodyMd,
             fontWeight = FontWeight.Normal,
-            letterSpacing = NuvioTokens.LetterSpacing.body,
         ),
         labelLarge = TextStyle(
-            fontFamily = ClashDisplayFontFamily,
+            fontFamily = OutfitFontFamily,
             fontSize = NuvioTokens.Type.bodyMd,
             lineHeight = NuvioTokens.LineHeight.bodySm,
             fontWeight = FontWeight.SemiBold,
-            letterSpacing = NuvioTokens.LetterSpacing.title,
         ),
         labelMedium = TextStyle(
-            fontFamily = BodyFontFamily,
+            fontFamily = OutfitFontFamily,
             fontSize = NuvioTokens.Type.labelSm,
             lineHeight = NuvioTokens.LineHeight.labelXs,
             fontWeight = FontWeight.Medium,
-            letterSpacing = NuvioTokens.LetterSpacing.label,
+            letterSpacing = 0.6.sp,
         ),
     )
 
@@ -201,82 +221,70 @@ val NuvioTypography: Typography
     get() = FlixioTypography
 
 /**
- * Centralized Flixio custom type scale tokens.
- * Hero titles, displays, and prominent titles use Clash Display;
- * Body text and small metadata use BodyFontFamily for optimal readability.
+ * Centralized Flixio custom type scale tokens powered by Outfit.
  */
 val FlixioTypeTokens: NuvioTypeScale
     @Composable
     get() = NuvioTypeScale(
         labelXs = TextStyle(
-            fontFamily = BodyFontFamily,
+            fontFamily = OutfitFontFamily,
             fontSize = NuvioTokens.Type.labelXs,
             lineHeight = NuvioTokens.LineHeight.labelXs,
             fontWeight = FontWeight.Medium,
-            letterSpacing = NuvioTokens.LetterSpacing.body,
         ),
         labelSm = TextStyle(
-            fontFamily = BodyFontFamily,
+            fontFamily = OutfitFontFamily,
             fontSize = NuvioTokens.Type.labelSm,
             lineHeight = NuvioTokens.LineHeight.labelSm,
             fontWeight = FontWeight.Medium,
-            letterSpacing = NuvioTokens.LetterSpacing.body,
         ),
         bodySm = TextStyle(
-            fontFamily = BodyFontFamily,
+            fontFamily = OutfitFontFamily,
             fontSize = NuvioTokens.Type.bodySm,
             lineHeight = NuvioTokens.LineHeight.bodySm,
             fontWeight = FontWeight.Normal,
-            letterSpacing = NuvioTokens.LetterSpacing.body,
         ),
         bodyMd = TextStyle(
-            fontFamily = BodyFontFamily,
+            fontFamily = OutfitFontFamily,
             fontSize = NuvioTokens.Type.bodyMd,
             lineHeight = NuvioTokens.LineHeight.bodyMd,
             fontWeight = FontWeight.Normal,
-            letterSpacing = NuvioTokens.LetterSpacing.body,
         ),
         bodyLg = TextStyle(
-            fontFamily = BodyFontFamily,
+            fontFamily = OutfitFontFamily,
             fontSize = NuvioTokens.Type.bodyLg,
             lineHeight = NuvioTokens.LineHeight.bodyLg,
             fontWeight = FontWeight.Normal,
-            letterSpacing = NuvioTokens.LetterSpacing.body,
         ),
         titleSm = TextStyle(
-            fontFamily = ClashDisplayFontFamily,
+            fontFamily = OutfitFontFamily,
             fontSize = NuvioTokens.Type.titleSm,
             lineHeight = NuvioTokens.LineHeight.titleSm,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = NuvioTokens.LetterSpacing.title,
+            fontWeight = FontWeight.SemiBold,
         ),
         titleMd = TextStyle(
-            fontFamily = ClashDisplayFontFamily,
+            fontFamily = OutfitFontFamily,
             fontSize = NuvioTokens.Type.titleMd,
             lineHeight = NuvioTokens.LineHeight.titleMd,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = NuvioTokens.LetterSpacing.title,
+            fontWeight = FontWeight.SemiBold,
         ),
         titleLg = TextStyle(
-            fontFamily = ClashDisplayFontFamily,
+            fontFamily = OutfitFontFamily,
             fontSize = NuvioTokens.Type.titleLg,
             lineHeight = NuvioTokens.LineHeight.titleLg,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = NuvioTokens.LetterSpacing.title,
+            fontWeight = FontWeight.SemiBold,
         ),
         displaySm = TextStyle(
-            fontFamily = ClashDisplayFontFamily,
+            fontFamily = OutfitFontFamily,
             fontSize = NuvioTokens.Type.displaySm,
             lineHeight = NuvioTokens.LineHeight.displaySm,
             fontWeight = FontWeight.Bold,
-            letterSpacing = NuvioTokens.LetterSpacing.headline,
         ),
         displayMd = TextStyle(
-            fontFamily = ClashDisplayFontFamily,
+            fontFamily = OutfitFontFamily,
             fontSize = NuvioTokens.Type.displayMd,
             lineHeight = NuvioTokens.LineHeight.displayMd,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = NuvioTokens.LetterSpacing.pageDisplay,
+            fontWeight = FontWeight.ExtraBold,
         ),
     )
 

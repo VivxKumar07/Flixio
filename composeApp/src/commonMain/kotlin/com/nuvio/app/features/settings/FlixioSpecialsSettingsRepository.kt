@@ -11,8 +11,7 @@ import kotlinx.serialization.json.Json
 @Serializable
 internal data class FlixioSpecialsSettings(
     // Flixio-exclusive toggles
-    val disableTopLeftLightSpreading: Boolean = false,
-    val disableWallpaper: Boolean = false,
+    val disableWallpaper: Boolean = true,
     val disableHeroCarousel: Boolean = false,
     val ottRowEnabled: Boolean = true,
 
@@ -42,6 +41,10 @@ internal data class FlixioSpecialsSettings(
 
     // App Icon
     val selectedAppIconId: String = "original",
+
+    // Playback speed cycling bounds (editable in Playback settings)
+    val playbackSpeedMin: Float = 1.0f,
+    val playbackSpeedMax: Float = 3.0f,
 
     // Pinned stream sources
     val pinnedStreamSources: List<String> = emptyList(),
@@ -84,7 +87,6 @@ internal object FlixioSpecialsSettingsRepository {
         }
     }
 
-    fun setDisableTopLeftLightSpreading(disabled: Boolean) = update { copy(disableTopLeftLightSpreading = disabled) }
     fun setDisableWallpaper(disabled: Boolean) = update { copy(disableWallpaper = disabled) }
     fun setDisableHeroCarousel(disabled: Boolean) = update { copy(disableHeroCarousel = disabled) }
     fun setOttRowEnabled(enabled: Boolean) = update { copy(ottRowEnabled = enabled) }
@@ -111,6 +113,20 @@ internal object FlixioSpecialsSettingsRepository {
     fun setAutoScrollHeroCarousel(enabled: Boolean) = update { copy(autoScrollHeroCarousel = enabled) }
     fun setHeroMotionPreview(enabled: Boolean) = update { copy(heroMotionPreview = enabled) }
     fun setSelectedAppIconId(iconId: String) = update { copy(selectedAppIconId = iconId) }
+    fun setPlaybackSpeedMin(min: Float) = update {
+        val clampedMin = min.coerceIn(0.25f, 3.0f)
+        copy(
+            playbackSpeedMin = clampedMin,
+            playbackSpeedMax = playbackSpeedMax.coerceAtLeast(clampedMin),
+        )
+    }
+    fun setPlaybackSpeedMax(max: Float) = update {
+        val clampedMax = max.coerceIn(0.5f, 4.0f)
+        copy(
+            playbackSpeedMax = clampedMax,
+            playbackSpeedMin = playbackSpeedMin.coerceAtMost(clampedMax),
+        )
+    }
 
     fun pinSource(sourceId: String) {
         val current = snapshot()

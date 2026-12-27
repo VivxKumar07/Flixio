@@ -2,14 +2,13 @@ package com.nuvio.app.features.home.components
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -17,11 +16,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -33,74 +34,30 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.nuvio.app.core.ui.ClashDisplayFontFamily
+import com.nuvio.app.core.ui.HeadingFontFamily
 import com.nuvio.app.core.ui.ManropeFontFamily
-
-import androidx.compose.foundation.layout.Spacer
 import com.nuvio.app.core.ui.nuvio
 
-data class GenreCardItem(
+private data class GenreTileItem(
     val name: String,
-    val genreId: String,
-    val gradientColors: List<Color>,
-    val imageUrl: String,
+    val subtitle: String,
+    val accentColor: Color,
 )
 
 private val POPULAR_GENRES = listOf(
-    GenreCardItem(
-        name = "Action",
-        genreId = "action",
-        gradientColors = listOf(Color(0xFFD32F2F).copy(alpha = 0.82f), Color(0xFF5C0000).copy(alpha = 0.95f)),
-        imageUrl = "https://image.tmdb.org/t/p/w500/7WsyChQLEftFiDOVTGkv3hFpyyt.jpg",
-    ),
-    GenreCardItem(
-        name = "Comedy",
-        genreId = "comedy",
-        gradientColors = listOf(Color(0xFF0288D1).copy(alpha = 0.82f), Color(0xFF013A63).copy(alpha = 0.95f)),
-        imageUrl = "https://image.tmdb.org/t/p/w500/ctMserH8g2SeOAnCw5gFjdQF8mo.jpg",
-    ),
-    GenreCardItem(
-        name = "Drama",
-        genreId = "drama",
-        gradientColors = listOf(Color(0xFF00897B).copy(alpha = 0.82f), Color(0xFF00332C).copy(alpha = 0.95f)),
-        imageUrl = "https://image.tmdb.org/t/p/w500/kXfqcdQKsToO0OUXHcrrNCHDBzO.jpg",
-    ),
-    GenreCardItem(
-        name = "Horror",
-        genreId = "horror",
-        gradientColors = listOf(Color(0xFF6A1B9A).copy(alpha = 0.82f), Color(0xFF26004B).copy(alpha = 0.95f)),
-        imageUrl = "https://image.tmdb.org/t/p/w500/dB6Krk806zeqd0YNp2ngQ9zXteH.jpg",
-    ),
-    GenreCardItem(
-        name = "Sci-Fi",
-        genreId = "sci-fi",
-        gradientColors = listOf(Color(0xFF1E88E5).copy(alpha = 0.82f), Color(0xFF0A2E68).copy(alpha = 0.95f)),
-        imageUrl = "https://image.tmdb.org/t/p/w500/xJHokMbljvjADYdit5fK5VQsXEG.jpg",
-    ),
-    GenreCardItem(
-        name = "Romance",
-        genreId = "romance",
-        gradientColors = listOf(Color(0xFFC2185B).copy(alpha = 0.82f), Color(0xFF560027).copy(alpha = 0.95f)),
-        imageUrl = "https://image.tmdb.org/t/p/w500/zfbjgQE1uSd9wiPTX4VzsLi0rGG.jpg",
-    ),
-    GenreCardItem(
-        name = "Animation",
-        genreId = "animation",
-        gradientColors = listOf(Color(0xFFF57C00).copy(alpha = 0.82f), Color(0xFF872500).copy(alpha = 0.95f)),
-        imageUrl = "https://image.tmdb.org/t/p/w500/14QbnygCuTO0vl7CAFmPf1fgZfV.jpg",
-    ),
-    GenreCardItem(
-        name = "Thriller",
-        genreId = "thriller",
-        gradientColors = listOf(Color(0xFF37474F).copy(alpha = 0.82f), Color(0xFF101416).copy(alpha = 0.95f)),
-        imageUrl = "https://image.tmdb.org/t/p/w500/nMKdUUepR0i5zn0y1T4CsSB5chy.jpg",
-    ),
+    GenreTileItem("Action", "High adrenaline", Color(0xFFEF4444)),
+    GenreTileItem("Sci-Fi", "Beyond reality", Color(0xFF38BDF8)),
+    GenreTileItem("Horror", "After dark", Color(0xFFA855F7)),
+    GenreTileItem("Thriller", "Edge of seat", Color(0xFFF59E0B)),
+    GenreTileItem("Drama", "Deep stories", Color(0xFF14B8A6)),
+    GenreTileItem("Comedy", "Feel-good", Color(0xFF22C55E)),
+    GenreTileItem("Romance", "Warm nights", Color(0xFFEC4899)),
+    GenreTileItem("Animation", "Hand-crafted", Color(0xFFF97316)),
 )
 
 /**
- * Category / Popular Genres:
- * - Theme accent indicator + "Popular Genres" + "Find something by mood".
- * - Compact 2-column category card grid acting as the gateway to dedicated genre catalogs.
+ * Clean, minimal mood-based genre cards — replaces muddy stock-image tiles
+ * with sleek dark elevated surfaces and subtle accent tint washes.
  */
 @Composable
 fun HomePopularGenresRow(
@@ -108,163 +65,103 @@ fun HomePopularGenresRow(
     sectionPadding: Dp = 16.dp,
     onGenreClick: ((genreName: String) -> Unit)? = null,
 ) {
-    val cardShape = RoundedCornerShape(14.dp)
+    val tokens = MaterialTheme.nuvio
 
     Column(
         modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        // Section Header
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = sectionPadding)
                 .clickable(enabled = onGenreClick != null) { onGenreClick?.invoke("all") },
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            // Theme accent indicator bar
-            Box(
-                modifier = Modifier
-                    .width(3.5.dp)
-                    .height(34.dp)
-                    .clip(RoundedCornerShape(2.dp))
-                    .background(MaterialTheme.colorScheme.primary),
-            )
-
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    Text(
-                        text = "Popular Genres",
-                        fontFamily = ClashDisplayFontFamily,
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onBackground,
-                        letterSpacing = (-0.3).sp,
-                    )
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f),
-                        modifier = Modifier.size(20.dp),
-                    )
-                }
+            Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
                 Text(
-                    text = "Find something by mood",
+                    text = "Browse by Mood",
+                    fontFamily = HeadingFontFamily,
+                    fontSize = 19.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = tokens.colors.textPrimary,
+                    letterSpacing = (-0.4).sp,
+                )
+                Text(
+                    text = "Jump straight into a genre",
                     fontFamily = ManropeFontFamily,
-                    fontSize = 12.5.sp,
-                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.55f),
+                    fontSize = 12.sp,
+                    color = tokens.colors.textMuted,
                 )
             }
+            Icon(
+                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                contentDescription = null,
+                tint = tokens.colors.textMuted,
+                modifier = Modifier.size(20.dp),
+            )
         }
 
-        // Compact 2-column category card grid
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = sectionPadding),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+        LazyRow(
+            modifier = Modifier.fillMaxWidth(),
+            contentPadding = PaddingValues(horizontal = sectionPadding),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            POPULAR_GENRES.chunked(2).forEach { rowGenres ->
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+            items(items = POPULAR_GENRES, key = { it.name }) { genre ->
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = tokens.colors.surface,
+                    border = BorderStroke(tokens.borders.hairline, tokens.colors.borderSubtle),
+                    modifier = Modifier
+                        .width(138.dp)
+                        .height(74.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .clickable { onGenreClick?.invoke(genre.name) },
                 ) {
-                    val genre1 = rowGenres[0]
-                    HomeGenreCard(
-                        genre = genre1,
-                        cardShape = cardShape,
-                        modifier = Modifier.weight(1f),
-                        onClick = { onGenreClick?.invoke(genre1.name) },
-                    )
-                    if (rowGenres.size > 1) {
-                        val genre2 = rowGenres[1]
-                        HomeGenreCard(
-                            genre = genre2,
-                            cardShape = cardShape,
-                            modifier = Modifier.weight(1f),
-                            onClick = { onGenreClick?.invoke(genre2.name) },
+                    Box(
+                        modifier = Modifier
+                            .background(
+                                Brush.linearGradient(
+                                    colors = listOf(
+                                        genre.accentColor.copy(alpha = 0.14f),
+                                        Color.Transparent,
+                                    ),
+                                ),
+                            )
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .size(7.dp)
+                                .clip(CircleShape)
+                                .background(genre.accentColor.copy(alpha = 0.85f)),
                         )
-                    } else {
-                        Spacer(modifier = Modifier.weight(1f))
+                        Column(
+                            modifier = Modifier.align(Alignment.BottomStart),
+                            verticalArrangement = Arrangement.spacedBy(1.dp),
+                        ) {
+                            Text(
+                                text = genre.name,
+                                fontFamily = HeadingFontFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 15.sp,
+                                color = tokens.colors.textPrimary,
+                                maxLines = 1,
+                            )
+                            Text(
+                                text = genre.subtitle,
+                                fontFamily = ManropeFontFamily,
+                                fontSize = 11.sp,
+                                color = tokens.colors.textMuted,
+                                maxLines = 1,
+                            )
+                        }
                     }
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun HomeGenreCard(
-    genre: GenreCardItem,
-    cardShape: RoundedCornerShape,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit,
-) {
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(84.dp)
-            .clip(cardShape)
-            .background(MaterialTheme.nuvio.colors.surfaceCard)
-            .border(
-                BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)),
-                cardShape,
-            )
-            .clickable(onClick = onClick),
-    ) {
-        coil3.compose.AsyncImage(
-            model = genre.imageUrl,
-            contentDescription = genre.name,
-            modifier = Modifier.fillMaxSize(),
-            contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-        )
-
-        // Mood tint gradient (subtle and luminous)
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.linearGradient(
-                        colors = listOf(
-                            genre.gradientColors[0].copy(alpha = 0.12f),
-                            genre.gradientColors[1].copy(alpha = 0.25f),
-                        ),
-                    ),
-                ),
-        )
-
-        // Bottom gradient for clean text contrast without drowning out the poster
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(
-                            Color.Transparent,
-                            Color.Black.copy(alpha = 0.45f),
-                        ),
-                    ),
-                ),
-        )
-
-        // Content: single clean prominent genre title
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 14.dp, vertical = 12.dp),
-            contentAlignment = Alignment.BottomStart,
-        ) {
-            Text(
-                text = genre.name,
-                fontFamily = ClashDisplayFontFamily,
-                fontWeight = FontWeight.Bold,
-                fontSize = 17.sp,
-                color = Color.White,
-            )
-        }
+        Spacer(modifier = Modifier.height(2.dp))
     }
 }

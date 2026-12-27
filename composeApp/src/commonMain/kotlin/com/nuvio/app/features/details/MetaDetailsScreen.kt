@@ -775,17 +775,31 @@ fun MetaDetailsScreen(
                     }
                 }
                 val primaryVideoId = seriesStreamVideoId ?: seriesAction?.videoId ?: meta.id
-                val isPrimaryPlayEnabled = playbackAvailability.canPlay(
-                    type = meta.type,
-                    videoId = primaryVideoId,
-                    parentMetaId = meta.id,
-                    seasonNumber = seriesAction?.seasonNumber,
-                    episodeNumber = seriesAction?.episodeNumber,
-                ) || AppFeaturePolicy.pluginsEnabled
+                val isGenuinelyUnreleased = remember(meta.id, meta.type, meta.releaseInfo, meta.videos, hasEpisodes) {
+                    if (meta.type != "series" && !hasEpisodes) {
+                        val countdown = com.nuvio.app.features.home.formatReleaseCountdown(
+                            rawDate = meta.videos.firstOrNull()?.released,
+                            releaseInfo = meta.releaseInfo,
+                        )
+                        countdown != null
+                    } else {
+                        false
+                    }
+                }
+                val isPrimaryPlayEnabled = !isGenuinelyUnreleased && (
+                    playbackAvailability.canPlay(
+                        type = meta.type,
+                        videoId = primaryVideoId,
+                        parentMetaId = meta.id,
+                        seasonNumber = seriesAction?.seasonNumber,
+                        episodeNumber = seriesAction?.episodeNumber,
+                    ) || AppFeaturePolicy.pluginsEnabled
+                )
                 val playText = stringResource(Res.string.action_play)
                 val resumeText = stringResource(Res.string.action_resume)
-                val playButtonLabel = remember(movieProgress, seriesAction, meta.type, hasEpisodes, playText, resumeText) {
+                val playButtonLabel = remember(isGenuinelyUnreleased, movieProgress, seriesAction, meta.type, hasEpisodes, playText, resumeText) {
                     when {
+                        isGenuinelyUnreleased -> "Coming Soon"
                         (meta.type == "series" || hasEpisodes) && seriesAction != null ->
                             seriesAction.label
                         meta.type != "series" && !hasEpisodes && movieProgress != null ->
@@ -2189,7 +2203,11 @@ private fun ConfiguredMetaSections(
         when (key) {
             MetaScreenSectionKey.ACTIONS -> {
                 DetailActionButtons(
-                    playLabel = if (isPrimaryPlayEnabled) playButtonLabel else stringResource(Res.string.playback_unavailable),
+                    playLabel = if (isPrimaryPlayEnabled || playButtonLabel == "Coming Soon" || playButtonLabel.startsWith("Releases ")) {
+                        playButtonLabel
+                    } else {
+                        stringResource(Res.string.playback_unavailable)
+                    },
                     playEnabled = isPrimaryPlayEnabled,
                     secondaryActions = buildList {
                         add(DetailSecondaryAction(

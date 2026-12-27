@@ -325,32 +325,30 @@ private fun TopRankCornerBadge(
     rank: Int,
     modifier: Modifier = Modifier,
 ) {
-    // High-contrast container ensuring bright white text is visible even if the primary theme color is white/light
     Surface(
-        modifier = modifier,
-        color = Color(0xFF14171E),
-        shape = RoundedCornerShape(topStart = 14.dp, bottomEnd = 10.dp),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.65f)),
+        modifier = modifier.padding(8.dp),
+        color = Color.Black.copy(alpha = 0.72f),
+        shape = RoundedCornerShape(10.dp),
+        border = BorderStroke(0.75.dp, Color.White.copy(alpha = 0.16f)),
     ) {
-        Column(
-            modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.5.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
+        Row(
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(3.dp),
         ) {
             Text(
-                text = "TOP",
+                text = "#",
                 fontFamily = ManropeFontFamily,
-                fontSize = 7.5.sp,
-                fontWeight = FontWeight.Black,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.primary,
-                letterSpacing = 0.5.sp,
             )
             Text(
                 text = "$rank",
                 fontFamily = ClashDisplayFontFamily,
-                fontSize = 11.5.sp,
-                fontWeight = FontWeight.Black,
+                fontSize = 12.5.sp,
+                fontWeight = FontWeight.Bold,
                 color = Color.White,
-                lineHeight = 12.sp,
             )
         }
     }

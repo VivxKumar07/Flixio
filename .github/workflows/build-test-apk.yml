@@ -9,9 +9,10 @@ on:
       build_type:
         description: 'Build Type'
         required: true
-        default: 'debug'
+        default: 'release-arm64-v8a'
         type: choice
         options:
+          - release-arm64-v8a
           - debug
           - release-unsigned
 
@@ -24,7 +25,7 @@ concurrency:
 
 jobs:
   build-apk:
-    name: Build Full ${{ inputs.build_type == 'release-unsigned' && 'Release' || 'Debug' }} APK
+    name: Build Full ${{ inputs.build_type == 'debug' && 'Debug' || 'Release (arm64-v8a)' }} APK
     runs-on: ubuntu-latest
 
     steps:
@@ -51,10 +52,26 @@ jobs:
             touch local.properties
           fi
 
+      - name: Build Full Release arm64-v8a APK
+        if: inputs.build_type == 'release-arm64-v8a' || inputs.build_type == 'release-unsigned' || github.event_name == 'push'
+        run: ./gradlew :androidApp:assembleFullRelease "-Pnuvio.android.distribution=full" "-PtargetAbi=arm64-v8a" --parallel --configure-on-demand -x test -x lint -x check --stacktrace
+
       - name: Build Full Debug APK
+        if: inputs.build_type == 'debug'
         run: ./gradlew :androidApp:assembleFullDebug "-Pnuvio.android.distribution=full" --parallel --configure-on-demand -x test -x lint -x check --stacktrace
 
-      - name: Locate and Upload APK
+      - name: Upload Release arm64-v8a APK
+        if: inputs.build_type == 'release-arm64-v8a' || inputs.build_type == 'release-unsigned' || github.event_name == 'push'
+        uses: actions/upload-artifact@v4
+        with:
+          name: flixio-apk-arm64-v8a-release
+          path: |
+            androidApp/build/outputs/apk/full/release/*arm64-v8a*.apk
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload Debug APK
+        if: inputs.build_type == 'debug'
         uses: actions/upload-artifact@v4
         with:
           name: flixio-apk-debug

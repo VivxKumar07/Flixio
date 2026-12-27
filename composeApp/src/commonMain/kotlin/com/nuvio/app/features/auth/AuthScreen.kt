@@ -215,6 +215,8 @@ fun AuthScreen(
     var password by rememberSaveable { mutableStateOf("") }
     var passwordVisible by rememberSaveable { mutableStateOf(false) }
     var isLoading by rememberSaveable { mutableStateOf(false) }
+    var isResettingPassword by rememberSaveable { mutableStateOf(false) }
+    var passwordResetMessage by rememberSaveable { mutableStateOf<String?>(null) }
     var emailFieldBounds by remember { mutableStateOf<Rect?>(null) }
     var passwordFieldBounds by remember { mutableStateOf<Rect?>(null) }
     var showServerSheet by rememberSaveable { mutableStateOf(false) }
@@ -251,7 +253,34 @@ fun AuthScreen(
     fun toggleAuthMode() {
         DeviceLinkAuthRepository.cancel()
         isSignUp = !isSignUp
+        passwordResetMessage = null
         AuthRepository.clearError()
+    }
+
+    fun forgotPassword() {
+        if (isLoading || isResettingPassword) return
+        if (networkStatus.isOfflineLike) {
+            passwordResetMessage = null
+            AuthRepository.setError("No internet connection. Please check your network and try again.")
+            return
+        }
+        val trimmedEmail = email.trim()
+        if (trimmedEmail.isBlank() || !trimmedEmail.contains('@') || !trimmedEmail.contains('.')) {
+            passwordResetMessage = null
+            AuthRepository.setError("Enter your valid email address above, then tap Forgot password.")
+            return
+        }
+        passwordResetMessage = null
+        AuthRepository.clearError()
+        isResettingPassword = true
+        focusManager.clearFocus(force = true)
+        scope.launch {
+            val result = AuthRepository.sendPasswordResetEmail(trimmedEmail)
+            isResettingPassword = false
+            if (result.isSuccess) {
+                passwordResetMessage = "Password reset link sent to $trimmedEmail. Check your inbox and spam folder."
+            }
+        }
     }
 
     fun startDeviceLink() {
@@ -338,6 +367,8 @@ fun AuthScreen(
                         password = password,
                         passwordVisible = passwordVisible,
                         isLoading = isLoading,
+                        isResettingPassword = isResettingPassword,
+                        passwordResetMessage = passwordResetMessage,
                         authError = authError,
                         deviceLinkAuthState = deviceLinkAuthState,
                         deviceLinkEnabled = serverConnectionState.activeServer.capabilities.tvLogin,
@@ -348,6 +379,7 @@ fun AuthScreen(
                         scale = largeScale,
                         onEmailChange = {
                             email = it
+                            passwordResetMessage = null
                             AuthRepository.clearError()
                         },
                         onPasswordChange = {
@@ -356,6 +388,7 @@ fun AuthScreen(
                         },
                         onPasswordVisibilityToggle = { passwordVisible = !passwordVisible },
                         onSubmit = ::submitAuth,
+                        onForgotPassword = ::forgotPassword,
                         onToggleAuthMode = ::toggleAuthMode,
                         onSignInWithGoogle = ::signInWithGoogle,
                         onContinueWithoutAccount = {
@@ -398,16 +431,20 @@ fun AuthScreen(
                         password = password,
                         passwordVisible = passwordVisible,
                         isLoading = isLoading,
+                        isResettingPassword = isResettingPassword,
+                        passwordResetMessage = passwordResetMessage,
                         authError = authError,
                         deviceLinkAuthState = deviceLinkAuthState,
                         deviceLinkEnabled = serverConnectionState.activeServer.capabilities.tvLogin,
                         statusBarTop = statusBarTop,
                         onBack = {
                             showWelcomeScreen = true
+                            passwordResetMessage = null
                             AuthRepository.clearError()
                         },
                         onEmailChange = {
                             email = it
+                            passwordResetMessage = null
                             AuthRepository.clearError()
                         },
                         onPasswordChange = {
@@ -416,6 +453,7 @@ fun AuthScreen(
                         },
                         onPasswordVisibilityToggle = { passwordVisible = !passwordVisible },
                         onSubmit = ::submitAuth,
+                        onForgotPassword = ::forgotPassword,
                         onToggleAuthMode = ::toggleAuthMode,
                         onSignInWithGoogle = ::signInWithGoogle,
                         onContinueWithoutAccount = {
@@ -819,6 +857,8 @@ private fun AuthMobileLayout(
     password: String,
     passwordVisible: Boolean,
     isLoading: Boolean,
+    isResettingPassword: Boolean,
+    passwordResetMessage: String?,
     authError: String?,
     deviceLinkAuthState: DeviceLinkAuthState,
     deviceLinkEnabled: Boolean,
@@ -828,6 +868,7 @@ private fun AuthMobileLayout(
     onPasswordChange: (String) -> Unit,
     onPasswordVisibilityToggle: () -> Unit,
     onSubmit: () -> Unit,
+    onForgotPassword: () -> Unit,
     onToggleAuthMode: () -> Unit,
     onSignInWithGoogle: () -> Unit,
     onContinueWithoutAccount: () -> Unit,
@@ -883,6 +924,8 @@ private fun AuthMobileLayout(
                 password = password,
                 passwordVisible = passwordVisible,
                 isLoading = isLoading,
+                isResettingPassword = isResettingPassword,
+                passwordResetMessage = passwordResetMessage,
                 authError = authError,
                 deviceLinkAuthState = deviceLinkAuthState,
                 deviceLinkEnabled = deviceLinkEnabled,
@@ -891,6 +934,7 @@ private fun AuthMobileLayout(
                 onPasswordChange = onPasswordChange,
                 onPasswordVisibilityToggle = onPasswordVisibilityToggle,
                 onSubmit = onSubmit,
+                onForgotPassword = onForgotPassword,
                 onToggleAuthMode = onToggleAuthMode,
                 onSignInWithGoogle = onSignInWithGoogle,
                 onContinueWithoutAccount = onContinueWithoutAccount,
@@ -911,6 +955,8 @@ private fun AuthLargeLayout(
     password: String,
     passwordVisible: Boolean,
     isLoading: Boolean,
+    isResettingPassword: Boolean,
+    passwordResetMessage: String?,
     authError: String?,
     deviceLinkAuthState: DeviceLinkAuthState,
     deviceLinkEnabled: Boolean,
@@ -923,6 +969,7 @@ private fun AuthLargeLayout(
     onPasswordChange: (String) -> Unit,
     onPasswordVisibilityToggle: () -> Unit,
     onSubmit: () -> Unit,
+    onForgotPassword: () -> Unit,
     onToggleAuthMode: () -> Unit,
     onSignInWithGoogle: () -> Unit,
     onContinueWithoutAccount: () -> Unit,
@@ -1014,6 +1061,8 @@ private fun AuthLargeLayout(
                     password = password,
                     passwordVisible = passwordVisible,
                     isLoading = isLoading,
+                    isResettingPassword = isResettingPassword,
+                    passwordResetMessage = passwordResetMessage,
                     authError = authError,
                     deviceLinkAuthState = deviceLinkAuthState,
                     deviceLinkEnabled = deviceLinkEnabled,
@@ -1023,6 +1072,7 @@ private fun AuthLargeLayout(
                     onPasswordChange = onPasswordChange,
                     onPasswordVisibilityToggle = onPasswordVisibilityToggle,
                     onSubmit = onSubmit,
+                    onForgotPassword = onForgotPassword,
                     onToggleAuthMode = onToggleAuthMode,
                     onSignInWithGoogle = onSignInWithGoogle,
                     onContinueWithoutAccount = onContinueWithoutAccount,
@@ -1104,6 +1154,8 @@ private fun AuthForm(
     password: String,
     passwordVisible: Boolean,
     isLoading: Boolean,
+    isResettingPassword: Boolean,
+    passwordResetMessage: String?,
     authError: String?,
     deviceLinkAuthState: DeviceLinkAuthState,
     deviceLinkEnabled: Boolean,
@@ -1113,6 +1165,7 @@ private fun AuthForm(
     onPasswordChange: (String) -> Unit,
     onPasswordVisibilityToggle: () -> Unit,
     onSubmit: () -> Unit,
+    onForgotPassword: () -> Unit,
     onToggleAuthMode: () -> Unit,
     onSignInWithGoogle: () -> Unit,
     onContinueWithoutAccount: () -> Unit,
@@ -1164,6 +1217,39 @@ private fun AuthForm(
                 onDone = { onSubmit() },
             ),
         )
+
+        if (!isSignUp) {
+            Spacer(modifier = Modifier.height(10.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+            ) {
+                Text(
+                    text = if (isResettingPassword) "Sending reset link..." else "Forgot password?",
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable(enabled = !isLoading && !isResettingPassword, onClick = onForgotPassword)
+                        .padding(horizontal = 4.dp, vertical = 2.dp),
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        color = AuthTextSecondary,
+                        fontSize = (13f * scale).sp,
+                        fontWeight = FontWeight.Medium,
+                    ),
+                )
+            }
+        }
+
+        passwordResetMessage?.let { successText ->
+            Spacer(modifier = Modifier.height(10.dp))
+            Text(
+                text = successText,
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    color = Color(0xFF4ADE80),
+                    fontSize = (13f * scale).sp,
+                    lineHeight = (18f * scale).sp,
+                ),
+            )
+        }
 
         authError?.let { errorText ->
             Spacer(modifier = Modifier.height(12.dp))

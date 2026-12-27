@@ -1,22 +1,18 @@
 package com.nuvio.app.features.library
 
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.CloudDownload
+import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
@@ -24,9 +20,11 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nuvio.app.core.ui.nuvio
+import com.nuvio.app.core.ui.themePalette
 import com.nuvio.app.features.downloads.DownloadStatus
 import com.nuvio.app.features.downloads.DownloadsRepository
 import nuvio.composeapp.generated.resources.Res
@@ -53,61 +51,46 @@ internal fun LibraryDownloadsButton(onClick: () -> Unit) {
 }
 
 @Composable
-private fun DownloadIcon(
-    modifier: Modifier = Modifier,
-    tint: Color = MaterialTheme.colorScheme.onSurface,
-) {
-    Icon(
-        imageVector = Icons.Rounded.CloudDownload,
-        contentDescription = stringResource(Res.string.compose_settings_root_downloads_title),
-        tint = tint,
-        modifier = modifier.size(24.dp),
+private fun FlowingDownloadIcon() {
+    val palette = MaterialTheme.themePalette
+    val dimAlpha = MaterialTheme.nuvio.opacity.overlayLight
+    val colors = palette.accentGradient.takeIf { it.size >= 2 }
+        ?: listOf(palette.secondary, palette.secondary.copy(alpha = dimAlpha))
+    val phase by rememberInfiniteTransition(label = "downloadsFlow").animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(durationMillis = 1600, easing = LinearEasing)),
+        label = "downloadsFlowPhase",
+    )
+    DownloadIcon(
+        modifier = Modifier
+            .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+            .drawWithContent {
+                drawContent()
+                val offset = phase * size.height * 2f
+                drawRect(
+                    brush = Brush.linearGradient(
+                        colors = colors,
+                        start = Offset(0f, offset),
+                        end = Offset(0f, offset + size.height),
+                        tileMode = TileMode.Mirror,
+                    ),
+                    blendMode = BlendMode.SrcIn,
+                )
+            },
+        tint = Color.White,
     )
 }
 
 @Composable
-private fun FlowingDownloadIcon(modifier: Modifier = Modifier) {
-    val transition = rememberInfiniteTransition(label = "downloadFlow")
-    val sweepFraction by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1800, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart,
-        ),
-        label = "sweepFraction",
+private fun DownloadIcon(
+    tint: Color,
+    modifier: Modifier = Modifier,
+) {
+    Icon(
+        imageVector = Icons.Rounded.Download,
+        contentDescription = stringResource(Res.string.compose_settings_root_downloads_title),
+        modifier = modifier,
+        tint = tint,
     )
-
-    val flowColor = MaterialTheme.colorScheme.primary
-    val baseTint = flowColor.copy(alpha = 0.45f)
-
-    Box(
-        modifier = modifier.size(24.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        DownloadIcon(
-            tint = baseTint,
-            modifier = Modifier.size(24.dp),
-        )
-        DownloadIcon(
-            tint = flowColor,
-            modifier = Modifier
-                .size(24.dp)
-                .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
-                .drawWithContent {
-                    drawContent()
-                    val bandWidth = size.width * 0.7f
-                    val startX = (size.width + bandWidth * 2) * sweepFraction - bandWidth
-                    val brush = Brush.linearGradient(
-                        colors = listOf(Color.Transparent, flowColor, Color.Transparent),
-                        start = Offset(startX, 0f),
-                        end = Offset(startX + bandWidth, size.height),
-                    )
-                    drawRect(
-                        brush = brush,
-                        blendMode = BlendMode.SrcIn,
-                    )
-                },
-        )
-    }
 }

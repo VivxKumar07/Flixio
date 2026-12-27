@@ -81,14 +81,23 @@ import com.nuvio.app.features.watchprogress.WatchProgressStorage
 
 open class MainActivity : AppCompatActivity() {
     private var pipRemoteActionReceiver: PipRemoteActionReceiver? = null
-    override fun onCreate(savedInstanceState: Bundle?) {
-        setTheme(AppIconPlatform.currentSplashTheme(this))
-        installSplashScreen()
+    private fun applyEdgeToEdge() {
         enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(scrim = android.graphics.Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.dark(
                 scrim = 0xFF020404.toInt(),
             ),
         )
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        setTheme(AppIconPlatform.currentSplashTheme(this))
+        val splashScreen = installSplashScreen()
+        applyEdgeToEdge()
+        splashScreen.setOnExitAnimationListener { splashViewProvider ->
+            splashViewProvider.remove()
+            applyEdgeToEdge()
+        }
         super.onCreate(savedInstanceState)
         window.setBackgroundDrawableResource(R.color.nuvio_background)
 

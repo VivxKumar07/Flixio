@@ -148,8 +148,9 @@ internal fun JellyTabTargets(
                     ) {
                         Box(
                             Modifier
-                                .then(if (compactSize) Modifier.size(24.dp) else Modifier)
+                                .size(if (compactSize) 24.dp else 28.dp)
                                 .graphicsLayer { translationY = 2.dp.toPx() * labelFraction },
+                            contentAlignment = Alignment.Center,
                         ) {
                             item.content(onClick)
                         }

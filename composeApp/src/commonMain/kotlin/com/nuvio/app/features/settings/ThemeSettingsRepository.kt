@@ -29,7 +29,7 @@ object ThemeSettingsRepository {
     val customThemeColors: StateFlow<CustomThemeColors> = _customThemeColors.asStateFlow()
 
     private val _amoledEnabled = MutableStateFlow(false)
-    private val _ambientWallpaperEnabled = MutableStateFlow(true)
+    private val _ambientWallpaperEnabled = MutableStateFlow(false)
     val amoledEnabled: StateFlow<Boolean> = _amoledEnabled.asStateFlow()
     val ambientWallpaperEnabled: StateFlow<Boolean> = _ambientWallpaperEnabled.asStateFlow()
 
@@ -97,7 +97,7 @@ object ThemeSettingsRepository {
         _customThemePreference.value = CustomThemeColors.decode(ThemeSettingsStorage.loadCustomThemeColors())
         applyEffectiveTheme()
         _amoledEnabled.value = ThemeSettingsStorage.loadAmoledEnabled() ?: false
-        _ambientWallpaperEnabled.value = ThemeSettingsStorage.loadAmbientWallpaperEnabled() ?: true
+        _ambientWallpaperEnabled.value = ThemeSettingsStorage.loadAmbientWallpaperEnabled() ?: false
         val liquidGlassEnabled = ThemeSettingsStorage.loadLiquidGlassNativeTabBarEnabled() ?: true
         _liquidGlassNativeTabBarEnabled.value = liquidGlassEnabled
         NativeTabBridge.publishLiquidGlassEnabled(liquidGlassEnabled)

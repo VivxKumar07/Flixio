@@ -107,6 +107,9 @@ data class SubtitleAutoSyncUiState(
     val capturedPositionMs: Long? = null,
     val cues: List<SubtitleSyncCue> = emptyList(),
     val isLoading: Boolean = false,
+    val isAutoSyncing: Boolean = false,
+    val lastAutoSyncResult: AutoSyncResult? = null,
+    val previousDelayMs: Int? = null,
     val errorMessage: String? = null,
 )
 

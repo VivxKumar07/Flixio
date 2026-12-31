@@ -143,16 +143,22 @@ actual fun PlatformPlayerSurface(
     var lastKnownPositionMs by remember(playerSourceKey) {
         mutableStateOf(initialPositionMs?.takeIf { it > 0L } ?: 0L)
     }
-    LaunchedEffect(playerSourceKey, playerSettings.androidPlaybackEngine, preferredAutoEngine) {
-        val targetEngine = playerSettings.androidPlaybackEngine.initialAndroidEngine(preferredAutoEngine)
-        if (targetEngine != activeEngine) {
-            fallbackPositionMs = lastKnownPositionMs.takeIf { it > 0L } ?: initialPositionMs
-            attemptedEngines = setOf(targetEngine)
-            initialPositionRequestKey?.let { key ->
-                onInitialPositionHandled(key, false)
+    var lastManualEngineSetting by remember(playerSourceKey) {
+        mutableStateOf(playerSettings.androidPlaybackEngine)
+    }
+    LaunchedEffect(playerSourceKey, playerSettings.androidPlaybackEngine) {
+        if (lastManualEngineSetting != playerSettings.androidPlaybackEngine) {
+            lastManualEngineSetting = playerSettings.androidPlaybackEngine
+            val targetEngine = playerSettings.androidPlaybackEngine.initialAndroidEngine(preferredAutoEngine)
+            if (targetEngine != activeEngine) {
+                fallbackPositionMs = lastKnownPositionMs.takeIf { it > 0L } ?: initialPositionMs
+                attemptedEngines = setOf(targetEngine)
+                initialPositionRequestKey?.let { key ->
+                    onInitialPositionHandled(key, false)
+                }
+                activeEngine = targetEngine
+                onError(null)
             }
-            activeEngine = targetEngine
-            onError(null)
         }
     }
     val effectiveInitialPositionMs = fallbackPositionMs ?: initialPositionMs
@@ -321,6 +327,9 @@ private fun ExoPlayerSurface(
         initialPositionRequestKey.orEmpty(),
     )
     val playbackDiagnostics = remember(playerSourceKey) { PlaybackDiagnostics() }
+    LaunchedEffect(playerSourceKey) {
+        PlayerSubtitleReferenceBuffer.reset(playerSourceKey.toString())
+    }
     var subtitleDelayMs by remember(playerSourceKey) { mutableStateOf(0) }
     var selectedExternalSubtitleMimeType by remember(playerSourceKey) { mutableStateOf<String?>(null) }
     val latestSubtitleDelayMs = rememberUpdatedState(subtitleDelayMs)
@@ -450,9 +459,9 @@ private fun ExoPlayerSurface(
         val memorySafe = com.nuvio.app.features.settings.FlixioSpecialsSettingsRepository.snapshot().memorySafeExoPlayerBufferEnabled
         val targetBufferBytes = if (memorySafe) 32 * 1024 * 1024 else 100 * 1024 * 1024
         val minBufferMs = if (memorySafe) 8_000 else 15_000
-        val maxBufferMs = if (memorySafe) 25_000 else 70_000
-        val bufferForPlaybackMs = if (memorySafe) 1_500 else DefaultLoadControl.DEFAULT_BUFFER_FOR_PLAYBACK_MS
-        val bufferForPlaybackAfterRebufferMs = if (memorySafe) 2_500 else 5_000
+        val maxBufferMs = if (memorySafe) 25_000 else 50_000
+        val bufferForPlaybackMs = 1_000
+        val bufferForPlaybackAfterRebufferMs = 2_000
 
         val loadControl = DefaultLoadControl.Builder()
             .setTargetBufferBytes(targetBufferBytes)
@@ -462,6 +471,7 @@ private fun ExoPlayerSurface(
                 bufferForPlaybackMs,
                 bufferForPlaybackAfterRebufferMs
             )
+            .setPrioritizeTimeOverSizeThresholds(true)
             .build()
 
         val player = if (useLibass) {
@@ -516,10 +526,23 @@ private fun ExoPlayerSurface(
         )
     }
 
+    var lastNowPlayingSync by remember(exoPlayer) { mutableStateOf<PlayerPlaybackSnapshot?>(null) }
+
     fun dispatchExoPlayerSnapshot() {
         val snapshot = exoPlayer.snapshot()
         latestOnSnapshot.value(snapshot)
-        nowPlayingController.syncPlayback(snapshot)
+        val prev = lastNowPlayingSync
+        val needsMediaSessionSync = prev == null ||
+            prev.isPlaying != snapshot.isPlaying ||
+            prev.isLoading != snapshot.isLoading ||
+            prev.isEnded != snapshot.isEnded ||
+            prev.durationMs != snapshot.durationMs ||
+            prev.playbackSpeed != snapshot.playbackSpeed ||
+            kotlin.math.abs(prev.positionMs - snapshot.positionMs) >= 1_000L
+        if (needsMediaSessionSync) {
+            lastNowPlayingSync = snapshot
+            nowPlayingController.syncPlayback(snapshot)
+        }
     }
 
     DisposableEffect(nowPlayingController) {
@@ -1013,6 +1036,9 @@ private fun ExoPlayerSurface(
         }
     }
 
+    var lastAppliedSubtitleKey by remember { mutableStateOf<Pair<SubtitleStyleState, Float>?>(null) }
+    var lastAppliedLibassKey by remember { mutableStateOf<Triple<ExoPlayer, Boolean, LibassRenderType>?>(null) }
+
     AndroidView(
         modifier = modifier,
         factory = { viewContext ->
@@ -1030,22 +1056,33 @@ private fun ExoPlayerSurface(
                     enabled = useLibass,
                     renderType = libassRenderType,
                 )
+                lastAppliedLibassKey = Triple(exoPlayer, useLibass, libassRenderType)
                 applySubtitleStyle(currentSubtitleStyle, pipSubtitleScale)
+                lastAppliedSubtitleKey = currentSubtitleStyle to pipSubtitleScale
             }
         },
         update = { playerView ->
-            playerView.player = exoPlayer
-            playerView.useController = useNativeController
-            playerView.resizeMode = resizeMode.toExoResizeMode()
+            if (playerView.player !== exoPlayer) playerView.player = exoPlayer
+            if (playerView.useController != useNativeController) playerView.useController = useNativeController
+            val targetResize = resizeMode.toExoResizeMode()
+            if (playerView.resizeMode != targetResize) playerView.resizeMode = targetResize
             playerViewRef = playerView
             sidecarController.bindSubtitleView(playerView.subtitleView)
             syncPlayerViewKeepScreenOn()
-            playerView.syncLibassOverlay(
-                player = exoPlayer,
-                enabled = useLibass,
-                renderType = libassRenderType,
-            )
-            playerView.applySubtitleStyle(currentSubtitleStyle, pipSubtitleScale)
+            val libassKey = Triple(exoPlayer, useLibass, libassRenderType)
+            if (lastAppliedLibassKey != libassKey) {
+                lastAppliedLibassKey = libassKey
+                playerView.syncLibassOverlay(
+                    player = exoPlayer,
+                    enabled = useLibass,
+                    renderType = libassRenderType,
+                )
+            }
+            val subKey = currentSubtitleStyle to pipSubtitleScale
+            if (lastAppliedSubtitleKey != subKey) {
+                lastAppliedSubtitleKey = subKey
+                playerView.applySubtitleStyle(currentSubtitleStyle, pipSubtitleScale)
+            }
         },
     )
 }
@@ -1154,7 +1191,9 @@ private fun LibmpvPlayerSurface(
             }
             override fun eventProperty(property: String, value: String) = Unit
             override fun eventProperty(property: String, value: Double) {
-                if (property == "duration" || property == "time-pos" || property == "speed") {
+                // Only dispatch immediately on speed changes; time-pos/duration are smoothly polled
+                // to avoid launching a JNI snapshot storm on every decoded frame.
+                if (property == "speed") {
                     dispatchSnapshot()
                 }
             }
@@ -1299,12 +1338,25 @@ private fun LibmpvPlayerSurface(
 
     LaunchedEffect(playerViewRef) {
         val view = playerViewRef ?: return@LaunchedEffect
+        var lastMediaSessionSnapshot: PlayerPlaybackSnapshot? = null
         while (isActive) {
             val snapshot = view.snapshot()
             latestOnSnapshot.value(snapshot)
-            nowPlayingController?.syncPlayback(snapshot)
+            val prev = lastMediaSessionSnapshot
+            if (
+                prev == null ||
+                prev.isPlaying != snapshot.isPlaying ||
+                prev.isLoading != snapshot.isLoading ||
+                prev.isEnded != snapshot.isEnded ||
+                prev.durationMs != snapshot.durationMs ||
+                prev.playbackSpeed != snapshot.playbackSpeed ||
+                kotlin.math.abs(prev.positionMs - snapshot.positionMs) >= 1_000L
+            ) {
+                lastMediaSessionSnapshot = snapshot
+                nowPlayingController?.syncPlayback(snapshot)
+            }
             view.keepScreenOn = snapshot.isPlaying || snapshot.isLoading
-            delay(250L)
+            delay(200L)
         }
     }
 
@@ -1374,6 +1426,11 @@ private class NuvioLibmpvView(
         setVo(videoOutput.mpvValue)
         mpv.setOptionString("profile", "fast")
         mpv.setOptionString("hwdec", if (hardwareDecodingEnabled) "auto" else "no")
+        mpv.setOptionString("hwdec-codecs", "all")
+        mpv.setOptionString("cache", "yes")
+        mpv.setOptionString("cache-pause-initial", "no")
+        mpv.setOptionString("demuxer-readahead-secs", "20")
+        mpv.setOptionString("demuxer-donate-buffer", "yes")
         val animeSharpener = com.nuvio.app.features.settings.FlixioSpecialsSettingsRepository.snapshot().animeLineSharpenerEnabled
         val vfChain = buildList {
             if (yuv420pEnabled) add("format=yuv420p")
@@ -2376,6 +2433,7 @@ private class SubtitleOffsetRenderersFactory(
             shouldStripSdhProvider = shouldStripSdhProvider,
             textCaseProvider = textCaseProvider,
             videoBoundsFractionProvider = videoBoundsFractionProvider,
+            shouldRecordReferenceCuesProvider = { !shouldNormalizeCuePositionProvider() },
         )
         val startIndex = out.size
         super.buildTextRenderers(context, normalizingOutput, outputLooper, extensionRendererMode, out)
@@ -2394,9 +2452,19 @@ private class CueNormalizingTextOutput(
     private val shouldStripSdhProvider: () -> Boolean,
     private val textCaseProvider: () -> SubtitleTextCase,
     private val videoBoundsFractionProvider: () -> RectF?,
+    private val shouldRecordReferenceCuesProvider: () -> Boolean = { true },
 ) : TextOutput {
     override fun onCues(cueGroup: CueGroup) {
         val processed = cueGroup.cues.mapNotNull(::processCue)
+        if (shouldRecordReferenceCuesProvider() && cueGroup.presentationTimeUs >= 0L) {
+            val timeMs = cueGroup.presentationTimeUs / 1_000L
+            for (cue in processed) {
+                val txt = cue.text?.toString()
+                if (!txt.isNullOrBlank()) {
+                    PlayerSubtitleReferenceBuffer.record(timeMs, txt)
+                }
+            }
+        }
         delegate.onCues(CueGroup(processed, cueGroup.presentationTimeUs))
     }
 

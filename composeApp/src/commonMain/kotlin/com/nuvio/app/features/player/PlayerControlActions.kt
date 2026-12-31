@@ -19,6 +19,7 @@ import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Build
 import androidx.compose.material.icons.rounded.Flag
+import androidx.compose.material.icons.rounded.Group
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material.icons.rounded.SkipNext
@@ -97,6 +98,8 @@ internal fun PlayerControlActions(
     onVideoSettingsClick: (() -> Unit)?,
     onOpenInExternalPlayer: (() -> Unit)?,
     onSubmitIntroClick: (() -> Unit)?,
+    onWatchPartyClick: (() -> Unit)? = null,
+    isWatchPartyActive: Boolean = false,
     onInteraction: () -> Unit,
 ) {
     val actions = listOfNotNull(
@@ -152,6 +155,14 @@ internal fun PlayerControlActions(
                 icon = Icons.Rounded.Flag,
             )
         },
+        onWatchPartyClick?.let {
+            PlayerControlAction(
+                description = if (isWatchPartyActive) "Watch Party (Active)" else "Watch Party",
+                onClick = it,
+                icon = Icons.Rounded.Group,
+                tint = if (isWatchPartyActive) androidx.compose.material3.MaterialTheme.colorScheme.primary else Color.White,
+            )
+        },
     )
     val hasOverflow = actions.size > 5
     var expanded by remember(hasOverflow) { mutableStateOf(false) }
@@ -180,6 +191,7 @@ internal fun PlayerControlActions(
                         icon = action.icon,
                         painter = action.painter,
                         iconSize = action.iconSize,
+                        tint = action.tint,
                     )
                 }
                 if (hasOverflow) {
@@ -226,12 +238,13 @@ private fun PlayerAction(
     icon: ImageVector? = null,
     painter: Painter? = null,
     iconSize: Dp = 24.dp,
+    tint: Color = Color.White,
 ) {
     IconButton(onClick = onClick, modifier = Modifier.size(48.dp)) {
         if (painter != null) {
-            Icon(painter, description, tint = Color.White, modifier = Modifier.size(iconSize))
+            Icon(painter, description, tint = tint, modifier = Modifier.size(iconSize))
         } else if (icon != null) {
-            Icon(icon, description, tint = Color.White, modifier = Modifier.size(iconSize))
+            Icon(icon, description, tint = tint, modifier = Modifier.size(iconSize))
         }
     }
 }
@@ -242,4 +255,5 @@ private data class PlayerControlAction(
     val icon: ImageVector? = null,
     val painter: Painter? = null,
     val iconSize: Dp = 24.dp,
+    val tint: Color = Color.White,
 )

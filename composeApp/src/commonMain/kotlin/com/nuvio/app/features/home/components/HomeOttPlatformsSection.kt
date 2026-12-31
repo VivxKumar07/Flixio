@@ -211,37 +211,60 @@ private fun OttPlatformTile(
     modifier: Modifier = Modifier,
 ) {
     val tokens = MaterialTheme.nuvio
-    val shape = RoundedCornerShape(16.dp)
+    val shape = RoundedCornerShape(18.dp)
     Box(
         modifier = modifier
             .width(tileWidth)
             .height(tileHeight)
             .clip(shape)
             .background(
-                Brush.verticalGradient(
+                Brush.linearGradient(
                     colors = listOf(
-                        tokens.colors.surface,
-                        platform.brandColor.copy(alpha = 0.08f),
+                        Color.White.copy(alpha = 0.055f),
+                        tokens.colors.surface.copy(alpha = 0.92f),
+                        platform.brandColor.copy(alpha = 0.14f),
                     ),
                 ),
             )
             .border(
-                width = tokens.borders.hairline,
-                color = Color.White.copy(alpha = 0.10f),
+                width = 0.9.dp,
+                brush = Brush.verticalGradient(
+                    colors = listOf(
+                        Color.White.copy(alpha = 0.20f),
+                        Color.White.copy(alpha = 0.05f),
+                        platform.brandColor.copy(alpha = 0.28f),
+                    ),
+                ),
                 shape = shape,
             )
             .clickable(onClick = onClick),
     ) {
+        // Subtle top glass specular lip
         Box(
             modifier = Modifier
-                .align(Alignment.BottomCenter)
+                .align(Alignment.TopCenter)
                 .fillMaxWidth()
-                .height(2.dp)
+                .height(1.dp)
                 .background(
                     Brush.horizontalGradient(
                         colors = listOf(
                             Color.Transparent,
-                            platform.brandColor.copy(alpha = 0.65f),
+                            Color.White.copy(alpha = 0.28f),
+                            Color.Transparent,
+                        ),
+                    ),
+                ),
+        )
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .height(2.5.dp)
+                .background(
+                    Brush.horizontalGradient(
+                        colors = listOf(
+                            Color.Transparent,
+                            platform.brandColor.copy(alpha = 0.85f),
                             Color.Transparent,
                         ),
                     ),

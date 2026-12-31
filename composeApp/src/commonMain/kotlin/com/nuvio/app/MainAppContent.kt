@@ -2014,15 +2014,57 @@ internal fun MainAppContent(
 
             val flixioOnboardingSettings by com.nuvio.app.features.settings.FlixioSpecialsSettingsRepository.settings
                 .collectAsStateWithLifecycle()
+            val amoledForNewYear by ThemeSettingsRepository.amoledEnabled.collectAsStateWithLifecycle()
             var onboardingDismissedThisSession by remember { mutableStateOf(false) }
+            val onboardingVisible = !flixioOnboardingSettings.onboardingCompleted && !onboardingDismissedThisSession
             com.nuvio.app.features.settings.FlixioOnboardingSheet(
-                visible = !flixioOnboardingSettings.onboardingCompleted && !onboardingDismissedThisSession,
+                visible = onboardingVisible,
                 onOpenSettingsPage = { page ->
                     onboardingDismissedThisSession = true
                     requestedSettingsPageName = page.name
                     activateTab(AppScreenTab.Settings)
                 },
                 onDismiss = { onboardingDismissedThisSession = true },
+            )
+
+            // Subtle drifting golden stardust across the entire app (hidden during video playback)
+            if (flixioOnboardingSettings.newYear2027ThemeEnabled && currentRoute !is PlayerRoute && visiblePlayerEntries == 0) {
+                com.nuvio.app.core.ui.NewYearAmbientParticles(
+                    amoled = amoledForNewYear,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .zIndex(com.nuvio.app.core.ui.NuvioTokens.Z.navigation - 0.5f),
+                )
+            }
+
+            // Festive New Year 2027 greeting modal (shown once after onboarding, replayable from 2027 badge or Settings)
+            var replayNewYearGreeting by remember { mutableStateOf(false) }
+            LaunchedEffect(Unit) {
+                com.nuvio.app.features.settings.FlixioSpecialsSettingsRepository.newYearGreetingReplayRequests.collect {
+                    replayNewYearGreeting = true
+                }
+            }
+            val startupIntroFinished by com.nuvio.app.features.settings.FlixioSpecialsSettingsRepository.startupIntroFinished
+                .collectAsStateWithLifecycle()
+            val showAutoNewYearModal = flixioOnboardingSettings.newYear2027ThemeEnabled &&
+                !flixioOnboardingSettings.newYear2027WelcomeSeen &&
+                startupIntroFinished &&
+                !onboardingVisible &&
+                initialHomeReady &&
+                !profileSwitchLoading &&
+                currentRoute !is PlayerRoute &&
+                visiblePlayerEntries == 0
+            com.nuvio.app.core.ui.NewYear2027WelcomeModal(
+                visible = showAutoNewYearModal || replayNewYearGreeting,
+                onDismiss = {
+                    replayNewYearGreeting = false
+                    if (!flixioOnboardingSettings.newYear2027WelcomeSeen) {
+                        com.nuvio.app.features.settings.FlixioSpecialsSettingsRepository.setNewYear2027WelcomeSeen(true)
+                    }
+                },
+                modifier = Modifier
+                    .fillMaxSize()
+                    .zIndex(com.nuvio.app.core.ui.NuvioTokens.Z.dialog + 0.5f),
             )
 
             TrackingListPickerDialog(

@@ -1,7 +1,10 @@
 package com.nuvio.app.features.settings
 
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.decodeFromString
@@ -42,6 +45,10 @@ internal data class FlixioSpecialsSettings(
     // App Icon
     val selectedAppIconId: String = "original",
 
+    // New Year 2027 Edition
+    val newYear2027ThemeEnabled: Boolean = true,
+    val newYear2027WelcomeSeen: Boolean = false,
+
     // Playback speed cycling bounds (editable in Playback settings)
     val playbackSpeedMin: Float = 1.0f,
     val playbackSpeedMax: Float = 3.0f,
@@ -58,6 +65,20 @@ internal object FlixioSpecialsSettingsRepository {
     private val _settings = MutableStateFlow(stored)
     val settings: StateFlow<FlixioSpecialsSettings> = _settings.asStateFlow()
     val currentSettings: StateFlow<FlixioSpecialsSettings> get() = settings
+
+    private val _newYearGreetingReplayRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    val newYearGreetingReplayRequests: SharedFlow<Unit> = _newYearGreetingReplayRequests.asSharedFlow()
+
+    private val _startupIntroFinished = MutableStateFlow(false)
+    val startupIntroFinished: StateFlow<Boolean> = _startupIntroFinished.asStateFlow()
+
+    fun markStartupIntroFinished() {
+        _startupIntroFinished.value = true
+    }
+
+    fun requestReplayNewYearGreeting() {
+        _newYearGreetingReplayRequests.tryEmit(Unit)
+    }
 
     fun ensureLoaded() {
         if (loaded) return
@@ -113,6 +134,8 @@ internal object FlixioSpecialsSettingsRepository {
     fun setAutoScrollHeroCarousel(enabled: Boolean) = update { copy(autoScrollHeroCarousel = enabled) }
     fun setHeroMotionPreview(enabled: Boolean) = update { copy(heroMotionPreview = enabled) }
     fun setSelectedAppIconId(iconId: String) = update { copy(selectedAppIconId = iconId) }
+    fun setNewYear2027ThemeEnabled(enabled: Boolean) = update { copy(newYear2027ThemeEnabled = enabled) }
+    fun setNewYear2027WelcomeSeen(seen: Boolean) = update { copy(newYear2027WelcomeSeen = seen) }
     fun setPlaybackSpeedMin(min: Float) = update {
         val clampedMin = min.coerceIn(0.25f, 3.0f)
         copy(

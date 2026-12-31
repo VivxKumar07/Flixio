@@ -110,13 +110,21 @@ fun HomePopularGenresRow(
         ) {
             items(items = POPULAR_GENRES, key = { it.name }) { genre ->
                 Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = tokens.colors.surface,
-                    border = BorderStroke(tokens.borders.hairline, tokens.colors.borderSubtle),
+                    shape = RoundedCornerShape(18.dp),
+                    color = tokens.colors.surface.copy(alpha = 0.90f),
+                    border = BorderStroke(
+                        width = 0.9.dp,
+                        brush = Brush.verticalGradient(
+                            colors = listOf(
+                                genre.accentColor.copy(alpha = 0.34f),
+                                Color.White.copy(alpha = 0.06f),
+                            ),
+                        ),
+                    ),
                     modifier = Modifier
-                        .width(138.dp)
-                        .height(74.dp)
-                        .clip(RoundedCornerShape(16.dp))
+                        .width(142.dp)
+                        .height(78.dp)
+                        .clip(RoundedCornerShape(18.dp))
                         .clickable { onGenreClick?.invoke(genre.name) },
                 ) {
                     Box(
@@ -124,7 +132,8 @@ fun HomePopularGenresRow(
                             .background(
                                 Brush.linearGradient(
                                     colors = listOf(
-                                        genre.accentColor.copy(alpha = 0.14f),
+                                        genre.accentColor.copy(alpha = 0.22f),
+                                        genre.accentColor.copy(alpha = 0.05f),
                                         Color.Transparent,
                                     ),
                                 ),
@@ -134,12 +143,22 @@ fun HomePopularGenresRow(
                         Box(
                             modifier = Modifier
                                 .align(Alignment.TopEnd)
-                                .size(7.dp)
+                                .size(8.dp)
                                 .clip(CircleShape)
-                                .background(genre.accentColor.copy(alpha = 0.85f)),
+                                .background(genre.accentColor),
+                        )
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.BottomStart)
+                                .width(22.dp)
+                                .height(2.dp)
+                                .clip(CircleShape)
+                                .background(genre.accentColor.copy(alpha = 0.70f)),
                         )
                         Column(
-                            modifier = Modifier.align(Alignment.BottomStart),
+                            modifier = Modifier
+                                .align(Alignment.BottomStart)
+                                .padding(bottom = 8.dp),
                             verticalArrangement = Arrangement.spacedBy(1.dp),
                         ) {
                             Text(

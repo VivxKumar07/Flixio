@@ -525,17 +525,31 @@ private fun NuvioShelfSectionHeader(
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(tokens.spacing.controlGap),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            Box(
+                modifier = Modifier
+                    .width(3.dp)
+                    .height(18.dp)
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(
+                        androidx.compose.ui.graphics.Brush.verticalGradient(
+                            colors = listOf(
+                                tokens.colors.accent,
+                                tokens.colors.accent.copy(alpha = 0.28f),
+                            ),
+                        ),
+                    ),
+            )
             Text(
                 text = title,
                 modifier = Modifier.weight(1f),
                 fontFamily = ClashDisplayFontFamily,
                 fontWeight = FontWeight.Bold,
-                fontSize = 20.sp,
+                fontSize = 19.sp,
                 color = tokens.colors.textPrimary,
-                letterSpacing = (-0.3).sp,
+                letterSpacing = (-0.35).sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -570,8 +584,13 @@ private fun NuvioViewAllPill(
         modifier = modifier
             .size(actionSize)
             .background(
-                color = tokens.colors.surface,
-                shape = RoundedCornerShape(NuvioTokens.Radius.xl),
+                color = Color.White.copy(alpha = 0.06f),
+                shape = CircleShape,
+            )
+            .border(
+                width = 0.7.dp,
+                color = Color.White.copy(alpha = 0.12f),
+                shape = CircleShape,
             )
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
         contentAlignment = Alignment.Center,
@@ -579,7 +598,7 @@ private fun NuvioViewAllPill(
         Icon(
             imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
             contentDescription = viewAllText,
-            tint = tokens.colors.textMuted,
+            tint = tokens.colors.textPrimary.copy(alpha = 0.80f),
             modifier = Modifier.size(iconSize),
         )
     }

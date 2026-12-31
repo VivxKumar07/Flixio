@@ -333,29 +333,57 @@ fun HomeHeroSection(
                                         .height(cardHeight)
                                         .aspectRatio(cardAspectRatio)
                                         .align(Alignment.Center)
+                                        .drawBehind {
+                                            if (isCenter && imageLoaded) {
+                                                drawCircle(
+                                                    brush = Brush.radialGradient(
+                                                        colors = listOf(
+                                                            animatedGlowColor.copy(alpha = 0.34f),
+                                                            animatedGlowColor.copy(alpha = 0.12f),
+                                                            Color.Transparent,
+                                                        ),
+                                                        center = Offset(size.width * 0.5f, size.height * 0.55f),
+                                                        radius = size.maxDimension * 0.72f,
+                                                    ),
+                                                    center = Offset(size.width * 0.5f, size.height * 0.55f),
+                                                    radius = size.maxDimension * 0.72f,
+                                                )
+                                            }
+                                        }
                                         .graphicsLayer {
                                             val offset = scrollOffsetPx
                                             val scrollScale = heroBackgroundScrollScale(offset)
-                                            alpha = (1f - (absOffset * 0.15f)).coerceIn(0.68f, 1f)
+                                            alpha = (1f - (absOffset * 0.17f)).coerceIn(0.62f, 1f)
                                             translationX = translationXPx
-                                            translationY = absOffset * 6.dp.toPx()
+                                            translationY = absOffset * 8.dp.toPx()
                                             scaleX = scrollScale * deckScale
                                             scaleY = scrollScale * deckScale
+                                            rotationY = (-offsetFromCenter * 10f).coerceIn(-18f, 18f)
+                                            cameraDistance = 14f * density
                                         }
                                         .clip(RoundedCornerShape(cardCornerRadius))
                                         .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (imageLoaded) 0.35f else 0.10f))
                                         .border(
                                             BorderStroke(
-                                                width = if (isCenter) 1.5.dp else 1.dp,
-                                                color = if (imageLoaded) {
-                                                    if (isCenter) {
-                                                        Color.White.copy(alpha = 0.45f)
+                                                width = if (isCenter) 1.5.dp else 0.9.dp,
+                                                brush = Brush.verticalGradient(
+                                                    colors = if (imageLoaded) {
+                                                        if (isCenter) {
+                                                            listOf(
+                                                                Color.White.copy(alpha = 0.62f),
+                                                                Color.White.copy(alpha = 0.20f),
+                                                                animatedGlowColor.copy(alpha = 0.45f),
+                                                            )
+                                                        } else {
+                                                            listOf(
+                                                                Color.White.copy(alpha = 0.24f),
+                                                                Color.White.copy(alpha = 0.08f),
+                                                            )
+                                                        }
                                                     } else {
-                                                        Color.White.copy(alpha = 0.25f)
-                                                    }
-                                                } else {
-                                                    Color.Transparent
-                                                },
+                                                        listOf(Color.Transparent, Color.Transparent)
+                                                    },
+                                                ),
                                             ),
                                             RoundedCornerShape(cardCornerRadius),
                                         )
@@ -555,42 +583,56 @@ fun HomeHeroSection(
                             onItemClick?.invoke(currentItem)
                         },
                     style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 20.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 23.sp,
+                    letterSpacing = (-0.5).sp,
                     color = Color.White,
                     textAlign = TextAlign.Center,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
 
-                Spacer(modifier = Modifier.height(3.dp))
+                Spacer(modifier = Modifier.height(6.dp))
 
-                // Centered Metadata (e.g. 2026 | Drama / Funny)
+                // Centered Frosted Metadata Pills (Year + Genres)
                 val metaParts = remember(currentItem.id, currentItem.releaseInfo, currentItem.genres) {
                     buildList {
                         currentItem.releaseInfo?.takeIf { it.isNotBlank() }?.let { info ->
                             add(formatReleaseDateForDisplay(info))
                         }
                         if (currentItem.genres.isNotEmpty()) {
-                            add(currentItem.genres.take(2).joinToString(" / "))
+                            currentItem.genres.take(2).forEach { add(it) }
                         } else if (currentItem.type.isNotBlank()) {
                             add(currentItem.type.replaceFirstChar(Char::uppercase))
                         }
                     }
                 }
                 if (metaParts.isNotEmpty()) {
-                    Text(
-                        text = metaParts.joinToString(" | "),
-                        color = Color.White.copy(alpha = 0.70f),
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Medium,
-                        textAlign = TextAlign.Center,
-                    )
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        metaParts.forEach { chipText ->
+                            Surface(
+                                shape = RoundedCornerShape(999.dp),
+                                color = Color.White.copy(alpha = 0.08f),
+                                border = BorderStroke(0.6.dp, Color.White.copy(alpha = 0.14f)),
+                            ) {
+                                Text(
+                                    text = chipText,
+                                    color = Color.White.copy(alpha = 0.86f),
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
+                                )
+                            }
+                        }
+                    }
                 }
 
-                Spacer(modifier = Modifier.height(10.dp))
+                Spacer(modifier = Modifier.height(12.dp))
 
-                // Action Buttons: "Play" & "Details" (less rounded corners matching card radius 14.dp, info circle icon in Details)
+                // Action Buttons: Gradient luminous Play & frosted glass Details
                 val buttonShape = RoundedCornerShape(14.dp)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -605,26 +647,36 @@ fun HomeHeroSection(
                             .clickable(enabled = onPlayClick != null || onItemClick != null) {
                                 onPlayClick?.invoke(currentItem) ?: onItemClick?.invoke(currentItem)
                             },
-                        color = accentColor,
+                        color = Color.Transparent,
                         contentColor = playContentColor,
                         shape = buttonShape,
+                        border = BorderStroke(0.8.dp, Color.White.copy(alpha = 0.24f)),
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 24.dp, vertical = 11.dp),
+                            modifier = Modifier
+                                .background(
+                                    Brush.horizontalGradient(
+                                        colors = listOf(
+                                            accentColor,
+                                            accentColor.copy(alpha = 0.84f),
+                                        ),
+                                    ),
+                                )
+                                .padding(horizontal = 28.dp, vertical = 12.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(7.dp),
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.PlayArrow,
                                 contentDescription = null,
-                                modifier = Modifier.size(19.dp),
+                                modifier = Modifier.size(20.dp),
                                 tint = playContentColor,
                             )
                             Text(
                                 text = "Play",
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 14.sp,
+                                fontSize = 14.5.sp,
                                 color = playContentColor,
                             )
                         }
@@ -636,13 +688,21 @@ fun HomeHeroSection(
                             .clickable(enabled = onItemClick != null) {
                                 onItemClick?.invoke(currentItem)
                             },
-                        color = Color.White.copy(alpha = 0.12f),
+                        color = Color.White.copy(alpha = 0.10f),
                         contentColor = Color.White,
                         shape = buttonShape,
-                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.20f)),
+                        border = BorderStroke(
+                            width = 0.9.dp,
+                            brush = Brush.verticalGradient(
+                                colors = listOf(
+                                    Color.White.copy(alpha = 0.28f),
+                                    Color.White.copy(alpha = 0.09f),
+                                ),
+                            ),
+                        ),
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 22.dp, vertical = 11.dp),
+                            modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(7.dp),
                         ) {
@@ -650,13 +710,13 @@ fun HomeHeroSection(
                                 imageVector = Icons.Rounded.Info,
                                 contentDescription = null,
                                 modifier = Modifier.size(18.dp),
-                                tint = Color.White,
+                                tint = Color.White.copy(alpha = 0.92f),
                             )
                             Text(
                                 text = "Details",
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.SemiBold,
-                                fontSize = 14.sp,
+                                fontSize = 14.5.sp,
                                 color = Color.White,
                             )
                         }

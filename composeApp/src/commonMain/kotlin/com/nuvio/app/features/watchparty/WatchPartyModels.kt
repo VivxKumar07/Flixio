@@ -21,6 +21,7 @@ data class WatchPartySession(
 data class WatchPartyUiState(
     val session: WatchPartySession? = null,
     val isPanelOpen: Boolean = false,
+    val autoSyncEnabled: Boolean = true,
     val chatMessages: List<WatchPartyChatMessage> = emptyList(),
     val localPositionMs: Long = 0L,
 ) {

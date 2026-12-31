@@ -83,6 +83,8 @@ fun SubtitleModal(
     onAutoSyncCapture: () -> Unit,
     onAutoSyncCueSelected: (SubtitleSyncCue) -> Unit,
     onAutoSyncReload: () -> Unit,
+    onAutoSyncRun: () -> Unit = {},
+    onAutoSyncRevert: () -> Unit = {},
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -314,6 +316,8 @@ fun SubtitleModal(
                                     onAutoSyncCapture = onAutoSyncCapture,
                                     onAutoSyncCueSelected = onAutoSyncCueSelected,
                                     onAutoSyncReload = onAutoSyncReload,
+                                    onAutoSyncRun = onAutoSyncRun,
+                                    onAutoSyncRevert = onAutoSyncRevert,
                                 )
                             }
                         }

@@ -135,6 +135,10 @@ object WatchPartyRepository {
         _uiState.value = _uiState.value.copy(isPanelOpen = open)
     }
 
+    fun setAutoSyncEnabled(enabled: Boolean) {
+        _uiState.value = _uiState.value.copy(autoSyncEnabled = enabled)
+    }
+
     fun updatePlaybackPosition(positionMs: Long, isPlaying: Boolean) {
         val current = _uiState.value
         val session = current.session ?: return

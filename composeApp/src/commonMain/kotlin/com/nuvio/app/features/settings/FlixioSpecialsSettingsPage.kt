@@ -91,6 +91,30 @@ internal fun LazyListScope.flixioSpecialsSettingsContent(
                 .padding(vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
+            // Section 0: New Year 2027 Celebration
+            SettingsSection(
+                title = "New Year 2027 Edition",
+                isTablet = isTablet,
+            ) {
+                SettingsGroup(isTablet = isTablet) {
+                    SettingsSwitchRow(
+                        title = "New Year 2027 Theme",
+                        description = "Warm champagne-gold theme, 2026→2027 opening reveal, festive garland, golden sparkles & NYE greetings",
+                        checked = settings.newYear2027ThemeEnabled,
+                        isTablet = isTablet,
+                        onCheckedChange = { FlixioSpecialsSettingsRepository.setNewYear2027ThemeEnabled(it) },
+                    )
+                    SettingsGroupDivider(isTablet = isTablet)
+                    SettingsNavigationRow(
+                        title = "Replay Happy New Year 2027 Greeting",
+                        description = "Open the festive 2027 welcome card again",
+                        icon = Icons.Rounded.AutoAwesome,
+                        isTablet = isTablet,
+                        onClick = { FlixioSpecialsSettingsRepository.requestReplayNewYearGreeting() },
+                    )
+                }
+            }
+
             // Section 1: Flixio Specials Exclusives
             SettingsSection(
                 title = "Flixio Specials Exclusives",

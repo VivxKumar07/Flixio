@@ -560,12 +560,18 @@ internal fun AppGate(
 
         if (introPending) {
             FlixioStartupAnimation(
-                onFinished = { introPending = false },
+                onFinished = {
+                    introPending = false
+                    com.nuvio.app.features.settings.FlixioSpecialsSettingsRepository.markStartupIntroFinished()
+                },
                 modifier = Modifier
                     .fillMaxSize()
                     .zIndex(NuvioTokens.Z.dialog + 1f),
             )
         } else {
+            LaunchedEffect(Unit) {
+                com.nuvio.app.features.settings.FlixioSpecialsSettingsRepository.markStartupIntroFinished()
+            }
             androidx.compose.animation.AnimatedVisibility(
                 visibleState = launchOverlayState,
                 enter = fadeIn(tween(240)),

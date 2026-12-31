@@ -119,6 +119,8 @@ internal fun PlayerControlsShell(
     onEpisodesClick: (() -> Unit)? = null,
     onOpenInExternalPlayer: (() -> Unit)? = null,
     onSubmitIntroClick: (() -> Unit)? = null,
+    onWatchPartyClick: (() -> Unit)? = null,
+    isWatchPartyActive: Boolean = false,
     parentalWarnings: List<ParentalWarning> = emptyList(),
     showParentalGuide: Boolean = false,
     onParentalGuideAnimationComplete: () -> Unit = {},
@@ -328,6 +330,8 @@ internal fun PlayerControlsShell(
                         onVideoSettingsClick = onVideoSettingsClick,
                         onOpenInExternalPlayer = onOpenInExternalPlayer,
                         onSubmitIntroClick = onSubmitIntroClick,
+                        onWatchPartyClick = onWatchPartyClick,
+                        isWatchPartyActive = isWatchPartyActive,
                         onInteraction = onInteraction,
                     )
                 }

@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
@@ -23,6 +24,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nuvio.app.features.settings.FlixioSpecialsSettingsRepository
 import com.nuvio.app.features.settings.ThemeSettingsRepository
 import kotlin.math.cos
 import kotlin.math.sin
@@ -40,9 +42,22 @@ fun FlixioAmbientWallpaper(
     dominantColor: Color = Color.Transparent,
 ) {
     val amoled by ThemeSettingsRepository.amoledEnabled.collectAsStateWithLifecycle()
-    val baseColor = if (amoled) Color.Black else Color(0xFF07080D)
+    val flixioSettings by remember {
+        FlixioSpecialsSettingsRepository.ensureLoaded()
+        FlixioSpecialsSettingsRepository.settings
+    }.collectAsStateWithLifecycle()
+    val newYearActive = flixioSettings.newYear2027ThemeEnabled
+    val baseColor = when {
+        amoled -> Color.Black
+        newYearActive -> NewYear2027Palette.ObsidianBg
+        else -> Color(0xFF06060A)
+    }
 
-    val effectivePrimary = if (dominantColor != Color.Transparent) dominantColor else accent
+    val effectivePrimary = when {
+        dominantColor != Color.Transparent -> dominantColor
+        newYearActive -> NewYear2027Palette.GoldPrimary
+        else -> accent
+    }
     val animatedPrimary by animateColorAsState(
         targetValue = effectivePrimary,
         animationSpec = tween(durationMillis = 700),
@@ -59,7 +74,7 @@ fun FlixioAmbientWallpaper(
         initialValue = 0f,
         targetValue = (kotlin.math.PI * 2.0).toFloat(),
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 18_000, easing = LinearEasing),
+            animation = tween(durationMillis = 20_000, easing = LinearEasing),
             repeatMode = RepeatMode.Restart,
         ),
         label = "driftPhase",
@@ -73,34 +88,34 @@ fun FlixioAmbientWallpaper(
                 val driftX = sin(driftPhase) * 0.08f
                 val driftY = cos(driftPhase * 0.7f) * 0.05f
 
-                val primaryAlpha = if (amoled) 0.10f else 0.19f
-                val secondaryAlpha = if (amoled) 0.055f else 0.11f
-                val slateAlpha = if (amoled) 0.03f else 0.06f
+                val primaryAlpha = if (amoled) 0.12f else 0.24f
+                val secondaryAlpha = if (amoled) 0.06f else 0.13f
+                val slateAlpha = if (amoled) 0.035f else 0.075f
 
-                // Hero-driven top-center / top-right atmospheric bloom spreading down
+                // Hero-driven top-center cinema spotlight spreading smoothly down
                 val topCenter = Offset(
                     x = size.width * (0.50f + driftX),
-                    y = size.height * (0.14f + driftY),
+                    y = size.height * (0.11f + driftY),
                 )
                 drawCircle(
                     brush = Brush.radialGradient(
                         colors = listOf(
                             animatedPrimary.copy(alpha = primaryAlpha),
-                            animatedPrimary.copy(alpha = primaryAlpha * 0.48f),
-                            animatedPrimary.copy(alpha = primaryAlpha * 0.14f),
+                            animatedPrimary.copy(alpha = primaryAlpha * 0.50f),
+                            animatedPrimary.copy(alpha = primaryAlpha * 0.15f),
                             Color.Transparent,
                         ),
                         center = topCenter,
-                        radius = size.maxDimension * 0.72f,
+                        radius = size.maxDimension * 0.76f,
                     ),
                     center = topCenter,
-                    radius = size.maxDimension * 0.72f,
+                    radius = size.maxDimension * 0.76f,
                 )
 
-                // Complementary mid-right floating glow for interactive depth
+                // Complementary mid-right floating aura for optical depth
                 val rightGlow = Offset(
-                    x = size.width * (0.88f - driftX * 0.6f),
-                    y = size.height * (0.42f - driftY),
+                    x = size.width * (0.90f - driftX * 0.6f),
+                    y = size.height * (0.38f - driftY),
                 )
                 drawCircle(
                     brush = Brush.radialGradient(
@@ -116,30 +131,32 @@ fun FlixioAmbientWallpaper(
                     radius = size.maxDimension * 0.52f,
                 )
 
-                // Cool slate bottom-left depth wash
+                // Subtle deep counter-wash bottom-left (warm bronze for 2027 edition)
                 val bottomLeft = Offset(
-                    x = size.width * (0.10f + driftX * 0.5f),
+                    x = size.width * (0.08f + driftX * 0.5f),
                     y = size.height * 0.86f,
                 )
+                val counterColor = if (newYearActive) NewYear2027Palette.GoldDeep else Color(0xFF1E1B4B)
                 drawCircle(
                     brush = Brush.radialGradient(
                         colors = listOf(
-                            Color(0xFF1F2B44).copy(alpha = slateAlpha),
+                            counterColor.copy(alpha = if (newYearActive) slateAlpha * 1.4f else slateAlpha),
                             Color.Transparent,
                         ),
                         center = bottomLeft,
-                        radius = size.maxDimension * 0.58f,
+                        radius = size.maxDimension * 0.60f,
                     ),
                     center = bottomLeft,
-                    radius = size.maxDimension * 0.58f,
+                    radius = size.maxDimension * 0.60f,
                 )
 
-                // Gentle vertical depth vignette preserving crisp contrast for poster rows
+                // Crisp top edge cinema highlight scrim & bottom depth vignette
                 drawRect(
                     brush = Brush.verticalGradient(
-                        0.0f to Color.Transparent,
-                        0.55f to Color.Transparent,
-                        1.0f to Color.Black.copy(alpha = if (amoled) 0.18f else 0.46f),
+                        0.0f to Color.White.copy(alpha = if (amoled) 0.015f else 0.025f),
+                        0.08f to Color.Transparent,
+                        0.58f to Color.Transparent,
+                        1.0f to Color.Black.copy(alpha = if (amoled) 0.22f else 0.52f),
                     ),
                 )
             },

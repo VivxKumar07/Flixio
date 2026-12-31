@@ -11,9 +11,14 @@ import coil3.compose.setSingletonImageLoaderFactory
 import coil3.request.CachePolicy
 import coil3.request.crossfade
 import coil3.svg.SvgDecoder
+import androidx.compose.runtime.LaunchedEffect
 import com.nuvio.app.core.ui.NativeProfileSwitcherController
+import com.nuvio.app.core.ui.NativeTabBridge
+import com.nuvio.app.core.ui.NewYear2027Palette
 import com.nuvio.app.core.ui.NuvioTheme
+import com.nuvio.app.core.ui.ThemeColors
 import com.nuvio.app.core.ui.configurePlatformImageLoader
+import com.nuvio.app.features.settings.FlixioSpecialsSettingsRepository
 import com.nuvio.app.features.settings.ThemeSettingsRepository
 import com.nuvio.app.navigation.AppRoute
 import com.nuvio.app.navigation.TabsRoute
@@ -95,8 +100,25 @@ internal fun AppEnvironment(content: @Composable () -> Unit) {
     }.collectAsStateWithLifecycle()
 
     val customThemeColors by ThemeSettingsRepository.customThemeColors.collectAsStateWithLifecycle()
+    val flixioSpecialsSettings by remember {
+        FlixioSpecialsSettingsRepository.ensureLoaded()
+        FlixioSpecialsSettingsRepository.settings
+    }.collectAsStateWithLifecycle()
+    val newYearActive = flixioSpecialsSettings.newYear2027ThemeEnabled
+    val paletteOverride = if (newYearActive) NewYear2027Palette.ThemePalette else null
 
-    NuvioTheme(appTheme = selectedTheme, amoled = amoledEnabled, customThemeColors = customThemeColors) {
+    LaunchedEffect(newYearActive, selectedTheme, customThemeColors) {
+        val hex = paletteOverride?.nativeAccentHex
+            ?: ThemeColors.getColorPalette(selectedTheme, customThemeColors).nativeAccentHex
+        NativeTabBridge.publishAccentColor(hex)
+    }
+
+    NuvioTheme(
+        appTheme = selectedTheme,
+        amoled = amoledEnabled,
+        customThemeColors = customThemeColors,
+        paletteOverride = paletteOverride,
+    ) {
         content()
     }
 }

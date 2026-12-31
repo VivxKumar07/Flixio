@@ -7,10 +7,20 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -19,14 +29,19 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.core.ui.HeadingFontFamily
 import com.nuvio.app.core.ui.ManropeFontFamily
+import com.nuvio.app.core.ui.NewYear2027Palette
 import com.nuvio.app.core.ui.nuvio
+import com.nuvio.app.features.settings.FlixioSpecialsSettingsRepository
 import com.nuvio.app.features.watchprogress.CurrentDateProvider
 import kotlinx.coroutines.delay
 import kotlin.random.Random
@@ -61,6 +76,14 @@ private val NIGHT_QUOTES = listOf(
     "Quiet hours call for a mind-bender.",
 )
 
+private val NEW_YEAR_2027_QUOTES = listOf(
+    "Cheers to 2027 — start the year with cinema magic.",
+    "Happy New Year! New year, fresh watchlist.",
+    "Ring in 2027 with something unforgettable.",
+    "Brighter stories & bigger screens await in 2027.",
+    "First pick of 2027? Make it a classic.",
+)
+
 private fun greetingAndQuotes(hour: Int): Pair<String, List<String>> = when (hour) {
     in 5..11 -> "Good morning" to MORNING_QUOTES
     in 12..16 -> "Good afternoon" to AFTERNOON_QUOTES
@@ -72,11 +95,19 @@ private fun greetingAndQuotes(hour: Int): Pair<String, List<String>> = when (hou
 fun HomeWelcomeHeader(
     profileName: String?,
     modifier: Modifier = Modifier,
+    onNewYearBadgeClick: (() -> Unit)? = null,
 ) {
     val tokens = MaterialTheme.nuvio
+    val flixioSettings by remember {
+        FlixioSpecialsSettingsRepository.ensureLoaded()
+        FlixioSpecialsSettingsRepository.settings
+    }.collectAsStateWithLifecycle()
+    val newYearActive = flixioSettings.newYear2027ThemeEnabled
     val cleanName = profileName?.trim()?.takeIf { it.isNotEmpty() }
     val currentHour = remember { CurrentDateProvider.currentHour() }
-    val (greeting, quotes) = remember(currentHour) { greetingAndQuotes(currentHour) }
+    val (baseGreeting, baseQuotes) = remember(currentHour) { greetingAndQuotes(currentHour) }
+    val greeting = if (newYearActive) "Happy 2027" else baseGreeting
+    val quotes = if (newYearActive) NEW_YEAR_2027_QUOTES else baseQuotes
     val headline = if (cleanName != null) "$greeting, $cleanName" else greeting
 
     var quoteIndex by remember(greeting) {
@@ -91,19 +122,54 @@ fun HomeWelcomeHeader(
     }
 
     Column(modifier = modifier.fillMaxWidth()) {
-        Text(
-            text = headline,
-            fontFamily = HeadingFontFamily,
-            fontWeight = FontWeight.Bold,
-            fontSize = 24.sp,
-            lineHeight = 28.sp,
-            color = tokens.colors.textPrimary,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            letterSpacing = (-0.5).sp,
-        )
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(7.dp)
+                    .clip(CircleShape)
+                    .background(if (newYearActive) NewYear2027Palette.GoldBright else tokens.colors.accent),
+            )
+            Text(
+                text = headline,
+                fontFamily = HeadingFontFamily,
+                fontWeight = FontWeight.ExtraBold,
+                fontSize = 25.sp,
+                lineHeight = 29.sp,
+                color = if (newYearActive) NewYear2027Palette.ChampagneText else tokens.colors.textPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                letterSpacing = (-0.6).sp,
+                modifier = Modifier.weight(1f),
+            )
+            if (newYearActive) {
+                Text(
+                    text = "NYE '27",
+                    fontFamily = ManropeFontFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 10.sp,
+                    letterSpacing = 1.1.sp,
+                    color = NewYear2027Palette.GoldBright,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(NewYear2027Palette.GoldPrimary.copy(alpha = 0.14f))
+                        .border(
+                            1.dp,
+                            NewYear2027Palette.GoldPrimary.copy(alpha = 0.36f),
+                            RoundedCornerShape(999.dp),
+                        )
+                        .let { mod ->
+                            if (onNewYearBadgeClick != null) mod.clickable(onClick = onNewYearBadgeClick) else mod
+                        }
+                        .padding(horizontal = 9.dp, vertical = 4.dp),
+                )
+            }
+        }
 
-        Spacer(modifier = Modifier.height(2.dp))
+        Spacer(modifier = Modifier.height(3.dp))
 
         AnimatedContent(
             targetState = quoteIndex,
@@ -116,12 +182,13 @@ fun HomeWelcomeHeader(
             Text(
                 text = quotes[index % quotes.size],
                 fontFamily = ManropeFontFamily,
-                fontWeight = FontWeight.Normal,
+                fontWeight = FontWeight.Medium,
                 fontSize = 13.sp,
                 lineHeight = 18.sp,
-                color = tokens.colors.textMuted,
+                color = tokens.colors.textMuted.copy(alpha = 0.85f),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(start = 15.dp),
             )
         }
     }

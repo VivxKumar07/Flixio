@@ -7,14 +7,12 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.rounded.Group
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.features.p2p.P2pStreamingState
 import com.nuvio.app.features.p2p.formatP2pMegabytes
 import com.nuvio.app.features.p2p.formatP2pSpeed
@@ -236,58 +234,65 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi() {
             p2pRebufferProgress = p2pRebufferProgress,
         )
         RenderPlayerModals(displayedPositionMs = displayedPositionMs)
+        WatchPartyPlaybackBridge(
+            runtime = runtime,
+            isInPip = isInPip,
+            displayedPositionMs = displayedPositionMs,
+        )
+    }
+}
 
-        val watchPartyState = com.nuvio.app.features.watchparty.WatchPartyRepository.uiState.collectAsState().value
-        androidx.compose.runtime.LaunchedEffect(displayedPositionMs, playbackSnapshot.isPlaying, watchPartyState.isActive) {
-            if (watchPartyState.isActive) {
-                com.nuvio.app.features.watchparty.WatchPartyRepository.updatePlaybackPosition(
-                    positionMs = displayedPositionMs,
-                    isPlaying = playbackSnapshot.isPlaying,
-                )
-            }
-        }
-        if (!isInPip && controlsVisible && !watchPartyState.isPanelOpen) {
-            androidx.compose.material3.Surface(
-                onClick = { com.nuvio.app.features.watchparty.WatchPartyRepository.togglePanel() },
-                shape = androidx.compose.foundation.shape.RoundedCornerShape(999.dp),
-                color = androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.55f),
-                modifier = Modifier
-                    .align(androidx.compose.ui.Alignment.TopEnd)
-                    .padding(top = 18.dp, end = 18.dp),
-            ) {
-                androidx.compose.foundation.layout.Row(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-                    horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp),
-                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-                ) {
-                    androidx.compose.material3.Icon(
-                        imageVector = androidx.compose.material.icons.Icons.Rounded.Group,
-                        contentDescription = "Watch Party",
-                        tint = androidx.compose.ui.graphics.Color.White,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    androidx.compose.material3.Text(
-                        text = watchPartyState.session?.roomCode ?: "Watch Party",
-                        color = androidx.compose.ui.graphics.Color.White,
-                        style = androidx.compose.material3.MaterialTheme.typography.labelMedium,
-                    )
-                }
-            }
-        }
-        if (!isInPip && watchPartyState.isPanelOpen) {
-            val activeProfileName = com.nuvio.app.features.profiles.ProfileRepository.state.collectAsState().value
-                .activeProfile?.name ?: "Guest"
-            com.nuvio.app.features.watchparty.WatchPartyPanel(
-                state = watchPartyState,
-                title = title,
-                profileName = activeProfileName,
-                streamLabel = activeStreamTitle,
-                currentPositionMs = displayedPositionMs,
-                onCatchUpSeek = { targetMs -> playerController?.seekTo(targetMs) },
-                onClosePanel = { com.nuvio.app.features.watchparty.WatchPartyRepository.setPanelOpen(false) },
-                modifier = Modifier.align(androidx.compose.ui.Alignment.CenterEnd),
+@Composable
+private fun WatchPartyPlaybackBridge(
+    runtime: PlayerScreenRuntime,
+    isInPip: Boolean,
+    displayedPositionMs: Long,
+) {
+    val watchPartyState = com.nuvio.app.features.watchparty.WatchPartyRepository.uiState.collectAsStateWithLifecycle().value
+    LaunchedEffect(displayedPositionMs, runtime.playbackSnapshot.isPlaying, watchPartyState.isActive) {
+        if (watchPartyState.isActive) {
+            com.nuvio.app.features.watchparty.WatchPartyRepository.updatePlaybackPosition(
+                positionMs = displayedPositionMs,
+                isPlaying = runtime.playbackSnapshot.isPlaying,
             )
         }
+    }
+    // Automatic guest play/pause & drift sync when watching inside a Watch Party
+    val session = watchPartyState.session
+    LaunchedEffect(
+        session?.roomCode,
+        session?.isHost,
+        session?.hostPlaying,
+        session?.hostPositionMs,
+        watchPartyState.autoSyncEnabled,
+    ) {
+        val activeSession = session ?: return@LaunchedEffect
+        if (activeSession.isHost || !watchPartyState.autoSyncEnabled) return@LaunchedEffect
+        val controller = runtime.playerController ?: return@LaunchedEffect
+        if (activeSession.hostPlaying && !runtime.playbackSnapshot.isPlaying && !runtime.playbackSnapshot.isLoading) {
+            runtime.shouldPlay = true
+            controller.play()
+        } else if (!activeSession.hostPlaying && runtime.playbackSnapshot.isPlaying) {
+            runtime.shouldPlay = false
+            controller.pause()
+        }
+        val drift = kotlin.math.abs(activeSession.hostPositionMs - displayedPositionMs)
+        if (drift > 3_500L && !runtime.isScrubbingTimeline) {
+            controller.seekTo(activeSession.hostPositionMs)
+        }
+    }
+    if (!isInPip) {
+        val activeProfileName = com.nuvio.app.features.profiles.ProfileRepository.state.collectAsStateWithLifecycle().value
+            .activeProfile?.name ?: "Guest"
+        com.nuvio.app.features.watchparty.WatchPartyPanel(
+            state = watchPartyState,
+            title = runtime.title,
+            profileName = activeProfileName,
+            streamLabel = runtime.activeStreamTitle,
+            currentPositionMs = displayedPositionMs,
+            onCatchUpSeek = { targetMs -> runtime.playerController?.seekTo(targetMs) },
+            onClosePanel = { com.nuvio.app.features.watchparty.WatchPartyRepository.setPanelOpen(false) },
+        )
     }
 }
 
@@ -312,6 +317,10 @@ private fun PlayerScreenRuntime.currentInitialPositionRequestKey(): String? {
 @Composable
 private fun PlayerScreenRuntime.RenderPlayerControls(displayedPositionMs: Long, isEpisode: Boolean) {
     val isInPip = rememberIsInPictureInPicture()
+    val isWatchPartyActive = com.nuvio.app.features.watchparty.WatchPartyRepository.uiState
+        .collectAsStateWithLifecycle().value.isActive
+    val showDeviceStatusOverlay = com.nuvio.app.features.settings.FlixioSpecialsSettingsRepository.currentSettings
+        .collectAsStateWithLifecycle().value.playerStatusOverlayEnabled
     AnimatedVisibility(
         visible = (controlsVisible || showParentalGuide) && !playerControlsLocked && !isInPip,
         enter = fadeIn(),
@@ -331,7 +340,7 @@ private fun PlayerScreenRuntime.RenderPlayerControls(displayedPositionMs: Long, 
             isLocked = playerControlsLocked,
             useLegacyLayout = playerSettingsUiState.useLegacyPlayerLayout,
             showRemainingTime = showRemainingTime,
-            showDeviceStatusOverlay = com.nuvio.app.features.settings.FlixioSpecialsSettingsRepository.currentSettings.collectAsState().value.playerStatusOverlayEnabled,
+            showDeviceStatusOverlay = showDeviceStatusOverlay,
             onRuntimeClick = { showRemainingTime = !showRemainingTime },
             releaseInfo = metaUiState.meta?.takeIf { it.id == parentMetaId }?.releaseInfo,
             hideDetails = activeSkipInterval != null && !skipIntervalDismissed,
@@ -413,6 +422,10 @@ private fun PlayerScreenRuntime.RenderPlayerControls(displayedPositionMs: Long, 
             } else {
                 null
             },
+            onWatchPartyClick = {
+                com.nuvio.app.features.watchparty.WatchPartyRepository.togglePanel()
+            },
+            isWatchPartyActive = isWatchPartyActive,
             parentalWarnings = parentalWarnings,
             showParentalGuide = showParentalGuide,
             onParentalGuideAnimationComplete = { showParentalGuide = false },
@@ -585,6 +598,8 @@ private fun PlayerScreenRuntime.RenderPlayerModals(displayedPositionMs: Long) {
         onAutoSyncCapture = { captureSubtitleAutoSyncTime() },
         onAutoSyncCueSelected = { cue -> applySubtitleAutoSyncCue(cue) },
         onAutoSyncReload = { loadSubtitleAutoSyncCues(force = true) },
+        onAutoSyncRun = { runAutoSubtitleSync() },
+        onAutoSyncRevert = { revertAutoSubtitleSync() },
         onSubtitleModalDismissed = { showSubtitleModal = false },
         showVideoSettingsModal = showVideoSettingsModal,
         playerSettings = playerSettingsUiState,

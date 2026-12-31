@@ -291,9 +291,25 @@ private fun collectActiveSidecarCues(
     positionUs: Long
 ): List<Cue> {
     if (cues.isEmpty()) return emptyList()
+    // Binary search for the last cue whose startTimeUs <= positionUs (O(log N) instead of O(N))
+    var low = 0
+    var high = cues.lastIndex
+    var candidate = -1
+    while (low <= high) {
+        val mid = (low + high) ushr 1
+        if (cues[mid].startTimeUs <= positionUs) {
+            candidate = mid
+            low = mid + 1
+        } else {
+            high = mid - 1
+        }
+    }
+    if (candidate < 0) return emptyList()
+    // Walk backward across a bounded window to capture any overlapping long-running cues
     val active = ArrayList<Cue>(4)
-    for (entry in cues) {
-        if (entry.startTimeUs > positionUs) break
+    val startScan = (candidate - 16).coerceAtLeast(0)
+    for (i in startScan..candidate) {
+        val entry = cues[i]
         val end = when {
             entry.endTimeUs != C.TIME_UNSET -> entry.endTimeUs
             entry.durationUs != C.TIME_UNSET -> entry.startTimeUs + entry.durationUs

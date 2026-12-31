@@ -80,6 +80,8 @@ fun SubtitleStylePanel(
     onAutoSyncCapture: () -> Unit,
     onAutoSyncCueSelected: (SubtitleSyncCue) -> Unit,
     onAutoSyncReload: () -> Unit,
+    onAutoSyncRun: () -> Unit = {},
+    onAutoSyncRevert: () -> Unit = {},
 ) {
     val sectionGap = if (isCompact) 12.dp else 16.dp
 
@@ -339,6 +341,8 @@ fun SubtitleStylePanel(
             onCapture = onAutoSyncCapture,
             onCueSelected = onAutoSyncCueSelected,
             onReload = onAutoSyncReload,
+            onAutoSyncRun = onAutoSyncRun,
+            onAutoSyncRevert = onAutoSyncRevert,
         )
 
         SubtitleResetAction(
@@ -489,6 +493,8 @@ private fun SubtitleAutoSyncSection(
     onCapture: () -> Unit,
     onCueSelected: (SubtitleSyncCue) -> Unit,
     onReload: () -> Unit,
+    onAutoSyncRun: () -> Unit,
+    onAutoSyncRevert: () -> Unit,
 ) {
     val tokens = MaterialTheme.nuvio
     val capturedPositionMs = state.capturedPositionMs
@@ -499,6 +505,55 @@ private fun SubtitleAutoSyncSection(
     }
 
     SubtitleStyleSection(title = stringResource(Res.string.compose_player_auto_sync)) {
+        // Primary one-tap Nuvio-style automatic subtitle sync action
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier
+                    .alpha(if (selectedAddonSubtitle != null && !state.isAutoSyncing) 1f else tokens.opacity.disabled)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(tokens.colors.accent)
+                    .clickable(enabled = selectedAddonSubtitle != null && !state.isAutoSyncing, onClick = onAutoSyncRun)
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+            ) {
+                Text(
+                    text = if (state.isAutoSyncing) "Syncing..." else "Auto Sync",
+                    color = tokens.colors.onAccent,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+            if (state.previousDelayMs != null) {
+                SubtitleTextAction(
+                    label = "Revert",
+                    enabled = !state.isAutoSyncing,
+                    onClick = onAutoSyncRevert,
+                )
+            }
+        }
+
+        state.lastAutoSyncResult?.let { result ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(tokens.colors.success.copy(alpha = 0.14f))
+                    .border(1.dp, tokens.colors.success.copy(alpha = 0.32f), RoundedCornerShape(10.dp))
+                    .padding(horizontal = 10.dp, vertical = 7.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "Synced ${formatSubtitleDelay(result.offsetMs)} · ${result.confidencePercent}% · ${result.anchorCount} anchors (${result.method.label})",
+                    color = tokens.colors.success,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+        }
+
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             SubtitleTextAction(
                 label = stringResource(Res.string.compose_player_reload),

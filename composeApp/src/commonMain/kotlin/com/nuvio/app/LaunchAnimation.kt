@@ -82,13 +82,6 @@ private data class StartupMote(
     val color: Color,
 )
 
-private data class IntroSpark(
-    val vx: Float,
-    val vy: Float,
-    val radiusDp: Float,
-    val silver: Boolean,
-)
-
 @Composable
 internal fun FlixioStartupAnimation(
     onFinished: () -> Unit,
@@ -112,12 +105,9 @@ internal fun FlixioStartupAnimation(
     }
 }
 
-private const val INTRO_ENTER_END = 0.62f
-private const val INTRO_SWAP_AT = 1.10f
-private const val INTRO_SWAP_DUR = 0.72f
-private const val INTRO_HOLD_END = 2.85f
-private const val INTRO_TOTAL = 3.45f
-private const val INTRO_TOTAL_MS = 3450
+private const val INTRO_TOTAL = 3.55f
+private const val INTRO_TOTAL_MS = 3550
+private const val INTRO_HOLD_END = 3.05f
 
 private fun clamp01(x: Float): Float = x.coerceIn(0f, 1f)
 
@@ -143,33 +133,44 @@ private fun easeInOutCubic(t: Float): Float {
 
 private fun easeOutBack(t: Float): Float {
     val x = clamp01(t)
-    val c1 = 1.55f
+    val c1 = 1.40f
     val c3 = c1 + 1f
     val u = x - 1f
     return 1f + c3 * u * u * u + c1 * u * u
 }
 
-private val IntroSparks: List<IntroSpark> = List(26) { i ->
-    val ang = i * (2.0 * PI / 26.0)
-    val spd = 95f + (i % 5) * 38f
-    IntroSpark(
-        vx = (cos(ang) * spd).toFloat(),
-        vy = (sin(ang) * spd).toFloat() - 48f,
-        radiusDp = 2.0f + (i % 3) * 1.25f,
-        silver = i % 2 == 0,
+private data class CinemaGlintSpec(
+    val xOffsetFrac: Float,
+    val yOffsetDp: Float,
+    val driftYDp: Float,
+    val radiusDp: Float,
+    val phase: Float,
+)
+
+private val CinemaGlints = List(14) { i ->
+    val spread = ((i / 13f) - 0.5f) * 1.15f
+    CinemaGlintSpec(
+        xOffsetFrac = spread,
+        yOffsetDp = ((i * 23) % 44 - 22).toFloat(),
+        driftYDp = 28f + (i % 4) * 16f,
+        radiusDp = 1.1f + (i % 3) * 0.55f,
+        phase = i * 0.85f,
     )
 }
 
 /**
- * Silky 60fps GPU-friendly New Year 2026 → 2027 foil balloon splash overlay
- * matching Tuneify APK & Tuneify Desktop v1.3.1.
- *
- * - Keeps "202" rock-solid in place with a continuous gentle vertical float.
- * - Animates ONLY the trailing digit: silver "6" anticipates, lifts/rotates/scales/fades out
- *   while releasing silver + gold spark particles, and gold "7" springs into the exact same slot.
- * - Displays the original Flixio emblem + wordmark, subtle "— HAPPY NEW YEAR —" caption,
- *   and "TAP TO SKIP".
- * - Uses only GPU graphicsLayer transforms and simple Canvas circles.
+ * Flixio's own cinema-grade New Year 2027 startup animation:
+ * - Act 1 (0.0–0.9s): Full-size 66.dp Flixio "F" emblem premieres at center with a
+ *   champagne aperture ring & horizontal anamorphic glint, then glides left as the
+ *   original bold "Flixio" wordmark (44.sp ExtraBold, Outfit) reveals letter by letter
+ *   with a diagonal golden specular sheen.
+ * - Act 2 (0.8–1.45s): The Flixio lockup lifts smoothly to frame the real 3D foil
+ *   "2026" balloons arriving below, sized proportionally to match the brand width.
+ * - Act 3 (1.45–2.25s): Smooth vertical cinema reel swap on the 4th digit — silver "6"
+ *   glides up and fades away while gold "7" rises cleanly into place with a warm glint
+ *   and delicate rising champagne dust.
+ * - Act 4–5 (2.20–3.55s): "— HAPPY NEW YEAR —" unveils, final sheen sweeps across
+ *   "Flixio", then smooth zoom-dissolve into the app. Tap anywhere to skip.
  */
 @Composable
 private fun FlixioNewYear2027StartupAnimation(
@@ -177,13 +178,22 @@ private fun FlixioNewYear2027StartupAnimation(
     modifier: Modifier = Modifier,
 ) {
     val currentOnFinished by rememberUpdatedState(onFinished)
-    val brandText = stringResource(Res.string.app_brand_name).lowercase()
+    val brandText = stringResource(Res.string.app_brand_name)
+    val characters = remember(brandText) { brandText.toList() }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val density = LocalDensity.current
     val progress = remember { Animatable(0f) }
+
+    val emblemSizeDp = 66.dp
+    val lockupGapDp = 12.dp
+    val emblemSizePx = with(density) { emblemSizeDp.toPx() }
+    var lockupWidthPx by remember { mutableFloatStateOf(0f) }
+    val centerShiftPx = remember(lockupWidthPx, emblemSizePx) {
+        if (lockupWidthPx > emblemSizePx) (lockupWidthPx - emblemSizePx) * 0.5f else 0f
+    }
 
     LaunchedEffect(lifecycle) {
         lifecycle.currentStateFlow.first { it == Lifecycle.State.RESUMED }
-        // Let the first two cold-start frames settle so the animation begins smoothly without jank.
         withFrameNanos { }
         withFrameNanos { }
         progress.animateTo(
@@ -195,26 +205,72 @@ private fun FlixioNewYear2027StartupAnimation(
 
     val interactionSource = remember { MutableInteractionSource() }
 
-    // Proportional dimensions matching the composed ny2027_foil.png (737×320)
-    val stageH = 112.dp
-    val w202 = 191.dp
-    val hDigit = 102.dp
-    val w6 = 67.dp
-    val w7 = 66.dp
+    // Real 3D foil balloons sized cleanly to balance the full-size [F] Flixio lockup above
+    val stageH = 90.dp
+    val w202 = 153.dp
+    val hDigit = 82.dp
+    val w6 = 54.dp
+    val w7 = 53.dp
     val digitGap = 2.dp
 
     val champagne = NewYear2027Palette.GoldPrimary
+    val lightGold = NewYear2027Palette.GoldBright
     val starlight = NewYear2027Palette.GoldLightest
+    val warmGold = NewYear2027Palette.GoldRich
     val indigoGlow = NewYear2027Palette.DarkIndigoGlow
-    val silverSparkColor = Color(0xFFE1E8F4)
+
+    val elapsed = progress.value
+    val dissolveT = easeInOutCubic(clamp01((elapsed - INTRO_HOLD_END) / (INTRO_TOTAL - INTRO_HOLD_END)))
+    val overlayAlpha = 1f - dissolveT
+
+    // Act 1: Emblem premiere + glide + letter-by-letter Flixio reveal
+    val logoEnter = easeOutQuint(clamp01(elapsed / 0.34f))
+    val logoPop = if (elapsed < 0.42f) {
+        0.84f + 0.22f * easeOutBack(clamp01(elapsed / 0.42f))
+    } else {
+        1.06f - 0.06f * easeOutQuint(clamp01((elapsed - 0.42f) / 0.36f))
+    }
+    val glideT = easeOutQuint(clamp01((elapsed - 0.36f) / 0.48f))
+    val logoSheen = -0.7f + 2.4f * easeInOutCubic(clamp01((elapsed - 0.14f) / 0.56f))
+    val wordSheen1 = -0.55f + 2.1f * easeInOutCubic(clamp01((elapsed - 0.68f) / 0.54f))
+    val wordSheen2 = -0.55f + 2.1f * easeInOutCubic(clamp01((elapsed - 2.30f) / 0.60f))
+    val activeWordSheen = if (elapsed < 1.8f) wordSheen1 else wordSheen2
+
+    // Act 2: Year arrives beneath Flixio while brand lockup eases gracefully from center upward
+    val yearStageT = easeOutQuint(clamp01((elapsed - 0.80f) / 0.62f))
+
+    // Act 3: Flixio cinema reel vertical slot transition (6 glides up, 7 rises cleanly in)
+    val swapStart = 1.46f
+    val swapDur = 0.66f
+    val swapT = clamp01((elapsed - swapStart) / swapDur)
+    val sixOut = easeInCubic(clamp01(swapT / 0.62f))
+    val sevenInRaw = clamp01((swapT - 0.18f) / 0.82f)
+    val sevenIn = easeOutBack(sevenInRaw)
+    val sevenAlpha = easeOutQuint(clamp01(sevenInRaw * 1.4f))
+
+    // Act 4: Subtitle
+    val taglineT = easeOutQuint(clamp01((elapsed - 2.18f) / 0.52f))
+
+    // Cinema flare & ring cues
+    val introFlareT = clamp01(elapsed / 0.60f)
+    val introFlareAlpha = if (elapsed < 0.14f) {
+        easeOutQuint(elapsed / 0.14f)
+    } else {
+        1f - easeInOutCubic(clamp01((elapsed - 0.14f) / 0.48f))
+    }
+    val ring1T = clamp01(elapsed / 0.72f)
+    val swapRingT = clamp01((elapsed - (swapStart + 0.10f)) / 0.78f)
+    val swapFlareAlpha = if (swapT in 0.10f..0.95f) {
+        sin(clamp01((swapT - 0.10f) / 0.85f) * PI).toFloat() * 0.85f
+    } else {
+        0f
+    }
 
     Box(
         modifier = modifier
             .fillMaxSize()
             .graphicsLayer {
-                val elapsed = progress.value
-                val dissolveT = easeInOutCubic(clamp01((elapsed - INTRO_HOLD_END) / (INTRO_TOTAL - INTRO_HOLD_END)))
-                alpha = 1f - dissolveT
+                alpha = overlayAlpha
                 compositingStrategy = CompositingStrategy.Offscreen
             }
             .background(NewYear2027Palette.ObsidianBg)
@@ -225,99 +281,254 @@ private fun FlixioNewYear2027StartupAnimation(
             ),
         contentAlignment = Alignment.Center,
     ) {
-        // Soft radial backdrop bloom + targeted 4th-digit shimmer + 6 → 7 foil sparks
+        // Cinema ambient bloom, subtle aperture rings, anamorphic glint & rising dust
         Canvas(modifier = Modifier.fillMaxSize()) {
-            val elapsed = progress.value
-            val enterT = easeOutQuint(clamp01(elapsed / INTRO_ENTER_END))
-            val dissolveT = easeInOutCubic(clamp01((elapsed - INTRO_HOLD_END) / (INTRO_TOTAL - INTRO_HOLD_END)))
-            val overlayAlpha = 1f - dissolveT
-            val swapT = clamp01((elapsed - INTRO_SWAP_AT) / INTRO_SWAP_DUR)
+            val cx = size.width * 0.5f
+            val cy = size.height * 0.5f
+            val minDim = size.minDimension
+            val ambientIn = easeOutQuint(clamp01(elapsed / 0.50f))
 
-            val cx = size.width / 2f
-            val cy = size.height / 2f
-
+            // Warm espresso-gold radial backdrop bloom
             drawRect(
                 brush = Brush.radialGradient(
                     colors = listOf(
-                        champagne.copy(alpha = 0.16f * enterT.coerceAtLeast(0.4f) * overlayAlpha),
-                        indigoGlow.copy(alpha = 0.22f * overlayAlpha),
+                        champagne.copy(alpha = 0.17f * ambientIn * overlayAlpha),
+                        indigoGlow.copy(alpha = 0.24f * overlayAlpha),
                         Color.Transparent,
                     ),
-                    center = Offset(cx, cy * 0.88f),
-                    radius = size.minDimension * 0.65f,
+                    center = Offset(cx, cy),
+                    radius = minDim * 0.66f,
                 ),
             )
 
-            // Origin centered over the 4th digit slot ("6" → "7")
-            val totalW = (w202 + digitGap + w6).toPx()
-            val digitOffsetX = (totalW / 2f) - (w6.toPx() * 0.48f)
-            val originX = cx + digitOffsetX
-            val originY = cy - 30.dp.toPx()
-
-            // Subtle warm golden bloom pulse behind the 4th digit as "7" locks in
-            if (swapT > 0.08f) {
-                val u = clamp01((swapT - 0.08f) / 0.85f)
-                val popBloom = sin(u * PI).toFloat() * 0.44f
-                if (popBloom > 0.01f) {
-                    val rPx = 92.dp.toPx()
-                    drawCircle(
-                        brush = Brush.radialGradient(
-                            colors = listOf(
-                                starlight.copy(alpha = popBloom * overlayAlpha),
-                                champagne.copy(alpha = popBloom * 0.55f * overlayAlpha),
-                                Color.Transparent,
-                            ),
-                            center = Offset(originX, originY),
-                            radius = rPx,
+            // Opening thin golden aperture ring behind the F emblem
+            if (ring1T in 0.01f..0.99f) {
+                val rAlpha = (1f - ring1T) * (1f - ring1T) * 0.62f * overlayAlpha
+                drawCircle(
+                    brush = Brush.sweepGradient(
+                        colors = listOf(
+                            lightGold.copy(alpha = rAlpha),
+                            warmGold.copy(alpha = rAlpha * 0.35f),
+                            starlight.copy(alpha = rAlpha * 0.9f),
+                            champagne.copy(alpha = rAlpha * 0.3f),
+                            lightGold.copy(alpha = rAlpha),
                         ),
-                        radius = rPx,
-                        center = Offset(originX, originY),
-                    )
-                }
+                        center = Offset(cx, cy),
+                    ),
+                    radius = 36.dp.toPx() + minDim * 0.30f * easeOutQuint(ring1T),
+                    center = Offset(cx, cy),
+                    style = Stroke(width = (2.0.dp.toPx() * (1f - ring1T * 0.72f)).coerceAtLeast(0.8f)),
+                )
             }
 
-            // Delicate silver & gold foil dust radiating gently off "6" as it transitions into "7"
-            if (elapsed > INTRO_SWAP_AT && elapsed < INTRO_SWAP_AT + 1.35f) {
-                val pt = elapsed - INTRO_SWAP_AT
-                val fadeRaw = 1f - clamp01(pt / 1.35f)
-                val fade = fadeRaw * fadeRaw * overlayAlpha
-                for (sp in IntroSparks) {
-                    val px = originX + sp.vx * pt * density * 0.62f
-                    val py = originY + (sp.vy * pt + 150f * pt * pt) * density * 0.62f
-                    val col = if (sp.silver) {
-                        silverSparkColor.copy(alpha = 0.85f * fade)
-                    } else {
-                        champagne.copy(alpha = 0.88f * fade)
-                    }
+            // Sleek horizontal anamorphic champagne flare on F emblem premiere
+            if (introFlareAlpha > 0.01f) {
+                val fWidth = size.width * (0.28f + 0.68f * easeOutQuint(introFlareT))
+                val fHeight = (2.6f - 1.3f * introFlareT).dp.toPx()
+                val left = cx - fWidth * 0.5f
+                drawRoundRect(
+                    brush = Brush.horizontalGradient(
+                        colors = listOf(
+                            Color.Transparent,
+                            warmGold.copy(alpha = 0.35f * introFlareAlpha),
+                            lightGold.copy(alpha = 0.85f * introFlareAlpha),
+                            Color.White.copy(alpha = 0.95f * introFlareAlpha),
+                            lightGold.copy(alpha = 0.85f * introFlareAlpha),
+                            warmGold.copy(alpha = 0.35f * introFlareAlpha),
+                            Color.Transparent,
+                        ),
+                        startX = left,
+                        endX = left + fWidth,
+                    ),
+                    topLeft = Offset(left, cy - fHeight * 0.5f),
+                    size = Size(fWidth, fHeight),
+                    cornerRadius = CornerRadius(fHeight * 0.5f, fHeight * 0.5f),
+                )
+            }
+
+            // Subtle glint & expanding ring centered around the 2026→2027 reel swap
+            val yearY = cy + 29.dp.toPx()
+            val slotX = cx + ((w202 + digitGap + w6).toPx() * 0.5f) - (w6.toPx() * 0.48f)
+
+            if (swapRingT in 0.01f..0.99f) {
+                val rAlpha = (1f - swapRingT) * (1f - swapRingT) * 0.50f * overlayAlpha
+                drawCircle(
+                    color = champagne.copy(alpha = rAlpha),
+                    radius = 18.dp.toPx() + 86.dp.toPx() * easeOutQuint(swapRingT),
+                    center = Offset(slotX, yearY),
+                    style = Stroke(width = (1.6.dp.toPx() * (1f - swapRingT * 0.7f)).coerceAtLeast(0.7f)),
+                )
+            }
+
+            if (swapFlareAlpha > 0.01f) {
+                val glintW = 148.dp.toPx()
+                val glintH = 2.0.dp.toPx()
+                drawRoundRect(
+                    brush = Brush.horizontalGradient(
+                        colors = listOf(
+                            Color.Transparent,
+                            champagne.copy(alpha = 0.45f * swapFlareAlpha * overlayAlpha),
+                            starlight.copy(alpha = 0.95f * swapFlareAlpha * overlayAlpha),
+                            champagne.copy(alpha = 0.45f * swapFlareAlpha * overlayAlpha),
+                            Color.Transparent,
+                        ),
+                        startX = slotX - glintW * 0.5f,
+                        endX = slotX + glintW * 0.5f,
+                    ),
+                    topLeft = Offset(slotX - glintW * 0.5f, yearY - glintH * 0.5f),
+                    size = Size(glintW, glintH),
+                    cornerRadius = CornerRadius(glintH * 0.5f, glintH * 0.5f),
+                )
+            }
+
+            // Delicate rising champagne cinema dust on the 6 → 7 transition
+            if (elapsed > swapStart && elapsed < swapStart + 1.35f) {
+                val dt = elapsed - swapStart
+                val fade = (1f - clamp01(dt / 1.35f)).let { it * it } * overlayAlpha
+                for (g in CinemaGlints) {
+                    val px = slotX + g.xOffsetFrac * 96.dp.toPx() + sin(dt * 3f + g.phase) * 6.dp.toPx()
+                    val py = yearY + g.yOffsetDp.dp.toPx() - g.driftYDp.dp.toPx() * easeOutQuint(clamp01(dt / 1.35f))
+                    val twinkle = 0.55f + 0.45f * sin(dt * 6f + g.phase)
                     drawCircle(
-                        color = col,
-                        radius = sp.radiusDp.dp.toPx(),
+                        color = starlight.copy(alpha = 0.72f * fade * twinkle),
+                        radius = g.radiusDp.dp.toPx(),
                         center = Offset(px, py),
                     )
                 }
             }
         }
 
-        // Center Stage: Balloon Row + Original Clean Flixio Brand Lockup
+        // Main Hero Composition: Original full-size [F] Flixio lockup + foil 2026→2027 below
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(22.dp),
             modifier = Modifier.graphicsLayer {
-                val elapsed = progress.value
-                val enterT = easeOutQuint(clamp01(elapsed / INTRO_ENTER_END))
-                val dissolveT = easeInOutCubic(clamp01((elapsed - INTRO_HOLD_END) / (INTRO_TOTAL - INTRO_HOLD_END)))
-                val stageScale = (0.92f + 0.08f * enterT) * (1f + 0.03f * dissolveT)
-                scaleX = stageScale
-                scaleY = stageScale
+                val exitScale = 1f + 0.045f * dissolveT
+                scaleX = exitScale
+                scaleY = exitScale
             },
         ) {
-            // Balloon row: "202" stays rock-solid; slot 4 seamlessly swaps "6" → "7"
+            // Original Flixio brand lockup — exact 66.dp emblem & 44.sp ExtraBold Outfit wordmark
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center,
+                modifier = Modifier
+                    .onSizeChanged { size -> if (size.width > 0) lockupWidthPx = size.width.toFloat() }
+                    .graphicsLayer {
+                        translationY = (1f - yearStageT) * 71.dp.toPx()
+                    },
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(emblemSizeDp)
+                        .graphicsLayer {
+                            alpha = logoEnter
+                            scaleX = logoPop
+                            scaleY = logoPop
+                            translationX = centerShiftPx * (1f - glideT)
+                            compositingStrategy = CompositingStrategy.Offscreen
+                        }
+                        .drawWithContent {
+                            drawContent()
+                            if (logoSheen in -0.6f..1.6f) {
+                                val bandWidth = size.width * 0.58f
+                                val startX = logoSheen * (size.width + bandWidth) - bandWidth
+                                drawRect(
+                                    brush = Brush.linearGradient(
+                                        colors = listOf(
+                                            Color.Transparent,
+                                            Color.White.copy(alpha = 0.65f),
+                                            starlight.copy(alpha = 0.42f),
+                                            Color.Transparent,
+                                        ),
+                                        start = Offset(startX, 0f),
+                                        end = Offset(startX + bandWidth * 0.85f, size.height),
+                                    ),
+                                    size = Size(size.width, size.height),
+                                    blendMode = BlendMode.SrcAtop,
+                                )
+                            }
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Image(
+                        painter = painterResource(Res.drawable.flixio_logo),
+                        contentDescription = brandText,
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+
+                Spacer(modifier = Modifier.width(lockupGapDp))
+
+                // Staggered letter-by-letter "Flixio" reveal matching FlixioClassicStartupAnimation
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                        .drawWithContent {
+                            drawContent()
+                            if (activeWordSheen in -0.45f..1.45f) {
+                                val band = size.width * 0.36f
+                                val sx = activeWordSheen * (size.width + band) - band
+                                drawRect(
+                                    brush = Brush.linearGradient(
+                                        colors = listOf(
+                                            Color.Transparent,
+                                            lightGold.copy(alpha = 0.60f),
+                                            Color.White.copy(alpha = 0.50f),
+                                            Color.Transparent,
+                                        ),
+                                        start = Offset(sx, 0f),
+                                        end = Offset(sx + band, size.height),
+                                    ),
+                                    blendMode = BlendMode.SrcAtop,
+                                )
+                            }
+                        },
+                ) {
+                    characters.forEachIndexed { index, ch ->
+                        val charReveal = easeOutQuint(clamp01((elapsed - (0.42f + index * 0.045f)) / 0.34f))
+                        Text(
+                            text = ch.toString(),
+                            style = TextStyle(
+                                fontFamily = OutfitFontFamily,
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 44.sp,
+                                letterSpacing = (-1.1).sp,
+                                brush = Brush.verticalGradient(
+                                    colors = listOf(
+                                        Color.White,
+                                        starlight,
+                                        champagne,
+                                    ),
+                                ),
+                            ),
+                            maxLines = 1,
+                            modifier = Modifier.graphicsLayer {
+                                alpha = charReveal
+                                translationY = (1f - charReveal) * 14f * density.density
+                                val s = 0.90f + 0.10f * charReveal
+                                scaleX = s
+                                scaleY = s
+                            },
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(22.dp))
+
+            // Real 3D foil balloons: "202" stays rock-solid; slot 4 does a smooth vertical cinema reel swap
             Row(
                 modifier = Modifier
                     .height(stageH)
                     .graphicsLayer {
-                        val elapsed = progress.value
-                        translationY = (sin(elapsed * 2.4f) * 3.8f).dp.toPx()
+                        alpha = yearStageT
+                        translationY = (1f - yearStageT) * 20.dp.toPx() +
+                            (sin(elapsed * 2.2f) * 2.6f).dp.toPx() * yearStageT
+                        val s = 0.94f + 0.06f * yearStageT
+                        scaleX = s
+                        scaleY = s
                     },
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(digitGap),
@@ -326,20 +537,14 @@ private fun FlixioNewYear2027StartupAnimation(
                     painter = painterResource(Res.drawable.ny_202),
                     contentDescription = "202",
                     contentScale = ContentScale.Fit,
-                    modifier = Modifier
-                        .size(width = w202, height = stageH)
-                        .graphicsLayer {
-                            val elapsed = progress.value
-                            alpha = easeOutQuint(clamp01(elapsed / INTRO_ENTER_END))
-                        },
+                    modifier = Modifier.size(width = w202, height = stageH),
                 )
 
-                // Overlapping 4th digit slot so silver "6" and gold "7" occupy the EXACT same slot
                 Box(
                     modifier = Modifier.size(width = w6, height = stageH),
                     contentAlignment = Alignment.Center,
                 ) {
-                    // Silver "6": steady -> brief anticipation -> lifts/rotates/scales/fades out
+                    // Silver "6" glides cleanly up & fades out like a cinema counter reel
                     Image(
                         painter = painterResource(Res.drawable.ny_6),
                         contentDescription = "6",
@@ -347,26 +552,15 @@ private fun FlixioNewYear2027StartupAnimation(
                         modifier = Modifier
                             .size(width = w6, height = hDigit)
                             .graphicsLayer {
-                                val elapsed = progress.value
-                                val enterT = easeOutQuint(clamp01(elapsed / INTRO_ENTER_END))
-                                val swapT = clamp01((elapsed - INTRO_SWAP_AT) / INTRO_SWAP_DUR)
-                                val outT = easeInCubic(clamp01(swapT / 0.62f))
-                                val antT = if (elapsed >= INTRO_SWAP_AT) {
-                                    1f
-                                } else {
-                                    clamp01((elapsed - (INTRO_SWAP_AT - 0.18f)) / 0.18f)
-                                }
-
-                                alpha = (enterT * (1f - outT)).coerceIn(0f, 1f)
-                                val s = (0.90f + 0.10f * enterT) * (1f + 0.07f * antT * (1f - outT) - 0.24f * outT)
+                                alpha = (1f - sixOut).coerceIn(0f, 1f)
+                                translationY = (-sixOut * 36f).dp.toPx()
+                                val s = 1f - 0.18f * sixOut
                                 scaleX = s
                                 scaleY = s
-                                translationY = (-outT * 44f - antT * 4f * (1f - outT)).dp.toPx()
-                                rotationZ = outT * 28f + antT * 4f * (1f - outT)
                             },
                     )
 
-                    // Gold "7": overlaps right behind "6" lifting away, springs smoothly into place
+                    // Gold "7" rises cleanly into the exact same slot
                     Image(
                         painter = painterResource(Res.drawable.ny_7),
                         contentDescription = "7",
@@ -374,99 +568,71 @@ private fun FlixioNewYear2027StartupAnimation(
                         modifier = Modifier
                             .size(width = w7, height = hDigit)
                             .graphicsLayer {
-                                val elapsed = progress.value
-                                val swapT = clamp01((elapsed - INTRO_SWAP_AT) / INTRO_SWAP_DUR)
-                                val inRaw = clamp01((swapT - 0.16f) / 0.84f)
-                                val inEase = easeOutBack(inRaw)
-                                val inAlpha = easeOutQuint(clamp01(inRaw * 1.45f))
-
-                                alpha = inAlpha.coerceIn(0f, 1f)
-                                val s = 0.56f + 0.44f * inEase
+                                alpha = sevenAlpha
+                                translationY = ((1f - sevenIn) * 38f).dp.toPx()
+                                val s = 0.84f + 0.16f * sevenIn
                                 scaleX = s
                                 scaleY = s
-                                translationY = ((1f - inEase) * 48f).dp.toPx()
-                                rotationZ = (1f - easeOutQuint(inRaw)) * -20f
                             },
                     )
                 }
             }
 
-            // Clean original Flixio logo + wordmark
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+            Spacer(modifier = Modifier.height(16.dp))
+
+            // Subtle "— HAPPY NEW YEAR —" caption
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = Modifier.graphicsLayer {
-                    val elapsed = progress.value
-                    val brandT = easeOutQuint(clamp01((elapsed - 0.35f) / 0.72f))
-                    alpha = brandT
-                    translationY = ((1f - brandT) * 14f).dp.toPx()
+                    alpha = taglineT
+                    translationY = (1f - taglineT) * 8.dp.toPx()
                 },
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    Image(
-                        painter = painterResource(Res.drawable.flixio_logo),
-                        contentDescription = brandText,
-                        contentScale = ContentScale.Fit,
-                        modifier = Modifier.size(30.dp),
-                    )
-                    Text(
-                        text = brandText,
-                        fontFamily = OutfitFontFamily,
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 32.sp,
-                        letterSpacing = (-0.4).sp,
-                        color = Color.White,
-                        maxLines = 1,
-                    )
-                }
-
-                // Subtle "— HAPPY NEW YEAR —" caption once "7" clicks into place
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    modifier = Modifier.graphicsLayer {
-                        val elapsed = progress.value
-                        alpha = easeOutQuint(clamp01((elapsed - (INTRO_SWAP_AT + 0.34f)) / 0.55f))
-                    },
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .width(22.dp)
-                            .height(1.dp)
-                            .background(champagne.copy(alpha = 0.5f)),
-                    )
-                    Text(
-                        text = "HAPPY NEW YEAR",
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 3.2.sp,
-                        color = champagne.copy(alpha = 0.90f),
-                        maxLines = 1,
-                    )
-                    Box(
-                        modifier = Modifier
-                            .width(22.dp)
-                            .height(1.dp)
-                            .background(champagne.copy(alpha = 0.5f)),
-                    )
-                }
+                Box(
+                    modifier = Modifier
+                        .width(24.dp)
+                        .height(1.dp)
+                        .background(
+                            Brush.horizontalGradient(
+                                listOf(Color.Transparent, champagne.copy(alpha = 0.65f)),
+                            ),
+                        ),
+                )
+                Text(
+                    text = "HAPPY NEW YEAR",
+                    fontFamily = OutfitFontFamily,
+                    fontSize = 10.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = 3.0.sp,
+                    color = starlight.copy(alpha = 0.88f),
+                    maxLines = 1,
+                )
+                Box(
+                    modifier = Modifier
+                        .width(24.dp)
+                        .height(1.dp)
+                        .background(
+                            Brush.horizontalGradient(
+                                listOf(champagne.copy(alpha = 0.65f), Color.Transparent),
+                            ),
+                        ),
+                )
             }
         }
 
         // Bottom hint
         Text(
             text = "TAP TO SKIP",
+            fontFamily = OutfitFontFamily,
             fontSize = 10.sp,
             fontWeight = FontWeight.SemiBold,
             letterSpacing = 2.6.sp,
-            color = Color.White.copy(alpha = 0.36f),
+            color = Color.White.copy(alpha = 0.34f * easeOutQuint(clamp01((elapsed - 0.35f) / 0.45f))),
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding()
-                .padding(bottom = 36.dp),
+                .padding(bottom = 34.dp),
         )
     }
 }

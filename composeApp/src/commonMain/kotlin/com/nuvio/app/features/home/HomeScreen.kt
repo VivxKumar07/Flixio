@@ -119,7 +119,6 @@ import com.nuvio.app.features.home.components.HomeCollectionRowSection
 import com.nuvio.app.features.home.components.HomeOttPlatformsSection
 import com.nuvio.app.features.home.components.HomeWelcomeHeader
 import com.nuvio.app.core.ui.NewYear2027FooterBadge
-import com.nuvio.app.core.ui.NewYear2027GarlandHeader
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -1134,32 +1133,15 @@ fun HomeScreen(
             listState = homeListState,
         ) {
             if (showHeroSlot) {
-                if (flixioSettings.newYear2027ThemeEnabled) {
-                    item(key = "home_new_year_garland", contentType = "new_year_garland") {
-                        NewYear2027GarlandHeader(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .windowInsetsPadding(WindowInsets.statusBars)
-                                .padding(top = 4.dp),
-                            onBadgeClick = { FlixioSpecialsSettingsRepository.requestReplayNewYearGreeting() },
-                        )
-                    }
-                }
                 if (!flixioSettings.disableHeroCarousel) {
                     item(key = "home_welcome", contentType = "welcome") {
                         HomeWelcomeHeader(
                             profileName = profileState.activeProfile?.name,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .let { mod ->
-                                    if (flixioSettings.newYear2027ThemeEnabled) mod
-                                    else mod.windowInsetsPadding(WindowInsets.statusBars)
-                                }
+                                .windowInsetsPadding(WindowInsets.statusBars)
                                 .padding(horizontal = homeSectionPadding)
-                                .padding(
-                                    top = if (flixioSettings.newYear2027ThemeEnabled) 2.dp else 14.dp,
-                                    bottom = 10.dp,
-                                ),
+                                .padding(top = 14.dp, bottom = 10.dp),
                             onNewYearBadgeClick = { FlixioSpecialsSettingsRepository.requestReplayNewYearGreeting() },
                         )
                     }

@@ -99,7 +99,7 @@ internal fun LazyListScope.flixioSpecialsSettingsContent(
                 SettingsGroup(isTablet = isTablet) {
                     SettingsSwitchRow(
                         title = "New Year 2027 Theme",
-                        description = "Warm champagne-gold theme, 2026→2027 opening reveal, festive garland, golden sparkles & NYE greetings",
+                        description = "Espresso-gold theme, 2026→2027 foil balloon launch reveal, subtle starlight specks & greeting modal",
                         checked = settings.newYear2027ThemeEnabled,
                         isTablet = isTablet,
                         onCheckedChange = { FlixioSpecialsSettingsRepository.setNewYear2027ThemeEnabled(it) },

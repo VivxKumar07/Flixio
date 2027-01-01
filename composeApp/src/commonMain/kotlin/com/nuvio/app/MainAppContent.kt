@@ -2027,8 +2027,14 @@ internal fun MainAppContent(
                 onDismiss = { onboardingDismissedThisSession = true },
             )
 
-            // Subtle drifting golden stardust across the entire app (hidden during video playback)
-            if (flixioOnboardingSettings.newYear2027ThemeEnabled && currentRoute !is PlayerRoute && visiblePlayerEntries == 0) {
+            // Subtle drifting champagne-gold starlight specks (hidden during startup intro & playback)
+            val startupIntroFinished by com.nuvio.app.features.settings.FlixioSpecialsSettingsRepository.startupIntroFinished
+                .collectAsStateWithLifecycle()
+            if (flixioOnboardingSettings.newYear2027ThemeEnabled &&
+                startupIntroFinished &&
+                currentRoute !is PlayerRoute &&
+                visiblePlayerEntries == 0
+            ) {
                 com.nuvio.app.core.ui.NewYearAmbientParticles(
                     amoled = amoledForNewYear,
                     modifier = Modifier
@@ -2044,8 +2050,6 @@ internal fun MainAppContent(
                     replayNewYearGreeting = true
                 }
             }
-            val startupIntroFinished by com.nuvio.app.features.settings.FlixioSpecialsSettingsRepository.startupIntroFinished
-                .collectAsStateWithLifecycle()
             val showAutoNewYearModal = flixioOnboardingSettings.newYear2027ThemeEnabled &&
                 !flixioOnboardingSettings.newYear2027WelcomeSeen &&
                 startupIntroFinished &&

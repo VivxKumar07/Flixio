@@ -8,8 +8,6 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,7 +18,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -40,6 +37,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.core.ui.HeadingFontFamily
 import com.nuvio.app.core.ui.ManropeFontFamily
 import com.nuvio.app.core.ui.NewYear2027Palette
+import com.nuvio.app.core.ui.NewYear2027TopPill
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.features.settings.FlixioSpecialsSettingsRepository
 import com.nuvio.app.features.watchprogress.CurrentDateProvider
@@ -146,25 +144,8 @@ fun HomeWelcomeHeader(
                 modifier = Modifier.weight(1f),
             )
             if (newYearActive) {
-                Text(
-                    text = "NYE '27",
-                    fontFamily = ManropeFontFamily,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 10.sp,
-                    letterSpacing = 1.1.sp,
-                    color = NewYear2027Palette.GoldBright,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(999.dp))
-                        .background(NewYear2027Palette.GoldPrimary.copy(alpha = 0.14f))
-                        .border(
-                            1.dp,
-                            NewYear2027Palette.GoldPrimary.copy(alpha = 0.36f),
-                            RoundedCornerShape(999.dp),
-                        )
-                        .let { mod ->
-                            if (onNewYearBadgeClick != null) mod.clickable(onClick = onNewYearBadgeClick) else mod
-                        }
-                        .padding(horizontal = 9.dp, vertical = 4.dp),
+                NewYear2027TopPill(
+                    onClick = { onNewYearBadgeClick?.invoke() },
                 )
             }
         }

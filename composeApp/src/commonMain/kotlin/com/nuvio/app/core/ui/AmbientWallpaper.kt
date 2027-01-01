@@ -85,6 +85,33 @@ fun FlixioAmbientWallpaper(
             .fillMaxSize()
             .background(baseColor)
             .drawBehind {
+                if (newYearActive && dominantColor == Color.Transparent) {
+                    // Crisp warm champagne-gold top atmospheric bloom matching Tuneify v1.3.1
+                    val bloomCenter = Offset(x = size.width * 0.50f, y = 0f)
+                    val bloomRadius = maxOf(size.width * 0.62f, 340.dp.toPx())
+                    val bloomScale = if (amoled) 0.55f else 1.0f
+                    drawRect(
+                        brush = Brush.radialGradient(
+                            colors = listOf(
+                                NewYear2027Palette.GoldPrimary.copy(alpha = 0.11f * bloomScale),
+                                NewYear2027Palette.GoldRich.copy(alpha = 0.04f * bloomScale),
+                                Color.Transparent,
+                            ),
+                            center = bloomCenter,
+                            radius = bloomRadius,
+                        ),
+                    )
+                    drawRect(
+                        brush = Brush.verticalGradient(
+                            0.0f to Color.White.copy(alpha = if (amoled) 0.01f else 0.02f),
+                            0.08f to Color.Transparent,
+                            0.60f to Color.Transparent,
+                            1.0f to Color.Black.copy(alpha = if (amoled) 0.20f else 0.44f),
+                        ),
+                    )
+                    return@drawBehind
+                }
+
                 val driftX = sin(driftPhase) * 0.08f
                 val driftY = cos(driftPhase * 0.7f) * 0.05f
 
